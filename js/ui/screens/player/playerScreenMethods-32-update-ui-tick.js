@@ -3,6 +3,7 @@ import { syncHtmlSubtitleClearance } from "./subtitleOverlayClearance.js";
 import { buildPlayerSlowTickStateKey, shouldRunPlayerSlowTick } from "./playerUiTickCadence.js";
 import { MediaServerScrobbleService } from "../../../data/mediaserver/mediaServerScrobbleService.js";
 import * as internals from "./playerScreenContext.js";
+import { createSeekThumbnailSession, formatThumbnailTime } from "../../../core/player/seekThumbnailProvider.js";
 
 // Playback progress arrives from several sources at once (native timeupdate at
 // ~4 Hz, the AVPlay time callback plus its 1 s poll, the screen heartbeat and
@@ -229,6 +230,7 @@ export function createPlayerScreenMethods32() {
       const progress = duration > 0 ? clamp(position / duration, 0, 1) : 0;
       this.renderPlayerChapterMarks?.();
       this.syncPlayerChapterTitle?.(position);
+      this.updateSeekThumbnailPreview?.(position, progress);
       const progressFill = uiRefs.progressFill;
       if (progressFill) {
         const nextWidth = `${Math.round(progress * 10000) / 100}%`;
@@ -250,6 +252,68 @@ export function createPlayerScreenMethods32() {
           uiState.timeLabelText = nextTimeLabel;
         }
       }
+    },
+    ensureSeekThumbnailSession() {
+      const stream = this.currentStream || this.params?.stream || null;
+      const source = stream
+        ? stream.trickplay
+          ? { trickplay: stream.trickplay }
+          : stream.thumbnailsVttUrl || stream.behaviorHints?.thumbnailsVttUrl || stream.behaviorHints?.thumbnails
+            ? { vttUrl: stream.thumbnailsVttUrl || stream.behaviorHints?.thumbnailsVttUrl || stream.behaviorHints?.thumbnails }
+            : stream.bifUrl || stream.behaviorHints?.bifUrl
+              ? { bifUrl: stream.bifUrl || stream.behaviorHints?.bifUrl }
+              : null
+        : null;
+      const sourceKey = source ? JSON.stringify(source) : "";
+      if (this.seekThumbnailSourceKey === sourceKey && this.seekThumbnailSession) {
+        return this.seekThumbnailSession;
+      }
+      this.seekThumbnailSession?.destroy?.();
+      this.seekThumbnailSourceKey = sourceKey;
+      const session = createSeekThumbnailSession(source);
+      this.seekThumbnailSession = session;
+      if (session.active) {
+        void session.load();
+      }
+      return session;
+    },
+    updateSeekThumbnailPreview(positionSeconds, progress) {
+      const box = this.container?.querySelector?.("#playerSeekThumbPreview");
+      if (!box) return;
+      if (this.seekPreviewSeconds == null) {
+        box.classList.add("hidden");
+        return;
+      }
+      const session = this.ensureSeekThumbnailSession();
+      const preview = session?.ready ? session.getPreview(Math.max(0, Number(positionSeconds) || 0) * 1000) : null;
+      if (!preview || !preview.url) {
+        box.classList.add("hidden");
+        return;
+      }
+      const frame = box.querySelector("#playerSeekThumbFrame");
+      const timeEl = box.querySelector("#playerSeekThumbTime");
+      if (frame) {
+        const safeUrl = String(preview.url).replace(/'/g, "%27");
+        frame.style.backgroundImage = `url('${safeUrl}')`;
+        if (preview.kind === "sprite" && preview.width > 0 && preview.height > 0) {
+          const scaleX = 240 / preview.width;
+          const scaleY = 135 / preview.height;
+          frame.style.backgroundPosition = `${-preview.x * scaleX}px ${-preview.y * scaleY}px`;
+          frame.style.backgroundSize =
+            preview.sheetWidth > 0 && preview.sheetHeight > 0
+              ? `${preview.sheetWidth * scaleX}px ${preview.sheetHeight * scaleY}px`
+              : "auto";
+        } else {
+          frame.style.backgroundPosition = "center";
+          frame.style.backgroundSize = "cover";
+        }
+      }
+      if (timeEl) {
+        timeEl.textContent = formatThumbnailTime(Math.max(0, Number(positionSeconds) || 0) * 1000);
+      }
+      const pct = clamp(Number(progress) * 100, 8, 92);
+      box.style.left = `${pct.toFixed(2)}%`;
+      box.classList.remove("hidden");
     },
     renderSeekOverlay() {
       this.renderProgressPosition();

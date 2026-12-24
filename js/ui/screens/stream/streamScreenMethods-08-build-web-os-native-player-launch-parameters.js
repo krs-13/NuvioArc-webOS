@@ -123,6 +123,17 @@ export function createStreamScreenMethods08() {
       }
     },
     buildSourceChipMarkup() {
+      const arcRules = internals.ArcStreamRulesStore.snapshot();
+      const styleLabel = internals.ARC_STYLE_LABELS[arcRules.style] || arcRules.style;
+      const sortLabel = internals.ARC_SORT_LABELS[arcRules.listSort] || arcRules.listSort;
+      const speedLabel = arcRules.speedLimitMbps > 0 ? `≤ ${arcRules.speedLimitMbps} Mbps` : "Speed: Off";
+      const lqLabel = arcRules.hideLowQualityGroups ? "Hide LQ: On" : "Hide LQ: Off";
+      const arcChips = [
+        `<button class="stream-route-chip stream-route-arc-chip focusable${arcRules.style !== "CUSTOM" ? " selected" : ""}" data-action="arcCycleStyle" aria-label="Viewing style">${escapeHtml(`Style: ${styleLabel}`)}</button>`,
+        `<button class="stream-route-chip stream-route-arc-chip focusable${arcRules.listSort !== "SOURCE_ORDER" ? " selected" : ""}" data-action="arcCycleSort" aria-label="Sort order">${escapeHtml(`Sort: ${sortLabel}`)}</button>`,
+        `<button class="stream-route-chip stream-route-arc-chip focusable${arcRules.speedLimitMbps > 0 ? " selected" : ""}" data-action="arcCycleSpeed" aria-label="Internet speed limit">${escapeHtml(speedLabel)}</button>`,
+        `<button class="stream-route-chip stream-route-arc-chip focusable${arcRules.hideLowQualityGroups ? " selected" : ""}" data-action="arcToggleLq" aria-label="Filter low quality groups">${escapeHtml(lqLabel)}</button>`
+      ];
       return [
         `<button class="stream-route-chip focusable" data-action="refreshStreams" aria-label="${escapeHtml(t("cd_refresh", {}, "Refresh"))}"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M17.65 6.35A7.95 7.95 0 0 0 12 4a8 8 0 1 0 7.93 9h-2.02A6 6 0 1 1 12 6c1.66 0 3.14.69 4.22 1.78L13 11h7V4z"/></svg></button>`,
         this.renderChip("all", this.addonFilter === "all", "success"),
@@ -132,7 +143,8 @@ export function createStreamScreenMethods08() {
             status: "success"
           };
           return this.renderChip(name, this.addonFilter === name, chip.status);
-        })
+        }),
+        ...arcChips
       ].join("");
     },
     refreshSourceChipsOnly() {
@@ -240,6 +252,19 @@ export function createStreamScreenMethods08() {
         virtualized && Number.isFinite(Number(virtualRowGap))
           ? ` style="margin-bottom:${virtualLast ? 0 : Math.max(0, Number(virtualRowGap))}px"`
           : "";
+      const arcReasons = Array.isArray(stream.arcReasons) && stream.arcReasons.length
+        ? `<div class="stream-route-arc-reasons">${stream.arcReasons
+            .map((reason) => {
+              const cls =
+                reason.kind === "MAY_BUFFER"
+                  ? " is-warn"
+                  : reason.kind === "TRUSTED_GROUP" || reason.kind === "FITS_SPEED"
+                    ? " is-good"
+                    : " is-muted";
+              return `<span class="stream-route-arc-reason${cls}">${escapeHtml(reason.label)}</span>`;
+            })
+            .join("")}</div>`
+        : "";
       return `
           <div class="stream-route-card-row${partyShared ? " is-party-shared" : ""}" data-stream-key="${escapeHtml(String(streamKey))}" data-stream-row="${index}"${virtualRowStyle}>
             ${providerHeader ? `<div class="stream-route-provider-label" dir="${contentTextDirection(providerHeader)}">${escapeHtml(providerHeader)}</div>` : ""}
@@ -252,6 +277,7 @@ export function createStreamScreenMethods08() {
               <div class="stream-route-card-copy">
                 ${topBadges || ""}
                 <div class="stream-route-card-heading" dir="${contentTextDirection(headline)}">${escapeHtml(headline)}</div>
+                ${arcReasons}
                 ${partySource ? `<div class="stream-route-party-source" dir="auto">${escapeHtml(t("party_source", {}, "Party's source"))}</div>` : ""}
                 ${descriptionLines.map((line, lineIndex) => `<div class="stream-route-card-line${lineIndex > 0 ? " secondary" : ""}" dir="${contentTextDirection(line)}">${escapeHtml(line).replace(/([._-])(?=\S)/g, "$1<wbr>")}</div>`).join("")}
                 ${bottomBadges || ""}

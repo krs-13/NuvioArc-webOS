@@ -8,20 +8,20 @@ import {
 test("calendar sits between Library and Settings", () => {
   assert.deepEqual(
     ROOT_SIDEBAR_ITEMS.map((item) => item.action),
-    ["gotoHome", "gotoSearch", "gotoLibrary", "gotoCalendar", "gotoSettings"]
+    ["gotoHome", "gotoSearch", "gotoLibrary", "gotoCalendar", "gotoScout", "gotoSettings"]
   );
 });
 
 test("hiding the calendar removes only its sidebar entry", () => {
   assert.deepEqual(
     sidebarItems({ hideCalendar: true }).map((item) => item.action),
-    ["gotoHome", "gotoSearch", "gotoLibrary", "gotoSettings"]
+    ["gotoHome", "gotoSearch", "gotoLibrary", "gotoScout", "gotoSettings"]
   );
 });
 
 test("discover sits between Home and Search when enabled", () => {
   assert.deepEqual(
     sidebarItems({ discoverLocation: "in_sidebar" }).map((item) => item.action),
-    ["gotoHome", "gotoDiscover", "gotoSearch", "gotoLibrary", "gotoCalendar", "gotoSettings"]
+    ["gotoHome", "gotoDiscover", "gotoSearch", "gotoLibrary", "gotoCalendar", "gotoScout", "gotoSettings"]
   );
 });

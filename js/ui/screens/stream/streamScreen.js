@@ -37,6 +37,12 @@ import { UsenetResolver } from "../../../core/usenet/usenetResolver.js";
 import { DebridSettingsStore } from "../../../data/local/debridSettingsStore.js";
 import { StreamBadgeSettingsStore } from "../../../data/local/streamBadgeSettingsStore.js";
 import {
+  ArcStreamRulesStore,
+  ARC_SORT_LABELS,
+  ARC_STYLE_LABELS
+} from "../../../data/local/arcStreamRulesStore.js";
+import { applyArcStreamRules } from "../../../core/streams/arcStreamRules.js";
+import {
   ensureWebOsImageProxyReady,
   onWebOsImageProxyReady
 } from "../../../core/media/imageProxy.js";
@@ -120,6 +126,10 @@ export {
   UsenetResolver,
   DebridSettingsStore,
   StreamBadgeSettingsStore,
+  ArcStreamRulesStore,
+  ARC_SORT_LABELS,
+  ARC_STYLE_LABELS,
+  applyArcStreamRules,
   ensureWebOsImageProxyReady,
   onWebOsImageProxyReady,
   clearFailedAddonLogos,

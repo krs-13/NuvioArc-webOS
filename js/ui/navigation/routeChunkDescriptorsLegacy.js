@@ -6,6 +6,7 @@ import { MetaDetailsScreen } from "../screens/detail/metaDetailsScreen.js";
 import { StreamScreen } from "../screens/stream/streamScreen.js";
 import { LibraryScreen } from "../screens/library/libraryScreen.js";
 import { CalendarScreen } from "../screens/calendar/calendarScreen.js";
+import { ScoutScreen } from "../screens/scout/scoutScreen.js";
 import { SearchScreen } from "../screens/search/searchScreen.js";
 import { DiscoverScreen } from "../screens/search/discoverScreen.js";
 import { CastDetailScreen } from "../screens/cast/castDetailScreen.js";
@@ -52,6 +53,10 @@ export function createLibraryRoute() {
 
 export function createCalendarRoute() {
   return CalendarScreen;
+}
+
+export function createScoutRoute() {
+  return ScoutScreen;
 }
 
 export function createSearchRoute() {

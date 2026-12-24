@@ -14,6 +14,9 @@ export function createPlayerScreenMethods73() {
     cleanup() {
       this.closeStreamInfo({ restore: false });
       this.stopPlayerStatsHud?.();
+      this.seekThumbnailSession?.destroy?.();
+      this.seekThumbnailSession = null;
+      this.seekThumbnailSourceKey = "";
       this.stopTrackingBeforeTeardown();
       try {
         this.leavePartyPlayback();

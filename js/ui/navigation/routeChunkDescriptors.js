@@ -36,6 +36,10 @@ export function createCalendarRoute() {
   return createChunkedRoute("calendar", "chunks/calendar.js", "CalendarScreen");
 }
 
+export function createScoutRoute() {
+  return createChunkedRoute("scout", "chunks/scout.js", "ScoutScreen");
+}
+
 export function createSearchRoute() {
   return createChunkedRoute("search", "chunks/search.js", "SearchScreen");
 }

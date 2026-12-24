@@ -407,6 +407,30 @@ export function createStreamScreenMethods10() {
         this.refreshStreams();
         return true;
       }
+      if (action === "arcCycleStyle") {
+        internals.ArcStreamRulesStore.cycleStyle();
+        this._filteredStreamsCache = null;
+        this.requestRender({ delayMs: 0 });
+        return true;
+      }
+      if (action === "arcCycleSort") {
+        internals.ArcStreamRulesStore.cycleSort();
+        this._filteredStreamsCache = null;
+        this.requestRender({ delayMs: 0 });
+        return true;
+      }
+      if (action === "arcCycleSpeed") {
+        internals.ArcStreamRulesStore.cycleSpeedLimit();
+        this._filteredStreamsCache = null;
+        this.requestRender({ delayMs: 0 });
+        return true;
+      }
+      if (action === "arcToggleLq") {
+        internals.ArcStreamRulesStore.toggleLowQualityFilter();
+        this._filteredStreamsCache = null;
+        this.requestRender({ delayMs: 0 });
+        return true;
+      }
       if (action === "setFilter") {
         const addon = String(actionTarget.dataset.addon || "all");
         const { chips } = this.getFocusLists();
@@ -468,7 +492,8 @@ export function createStreamScreenMethods10() {
             if (chips.length) {
               const nextIndex = clamp(index + (direction === "left" ? -1 : 1), 0, chips.length - 1);
               const target = chips[nextIndex];
-              if (target?.dataset.action === "refreshStreams") {
+              const targetAction = String(target?.dataset.action || "");
+              if (targetAction === "refreshStreams" || targetAction.startsWith("arc")) {
                 this.focusState = { zone: "filter", index: nextIndex };
                 this.applyFocus();
               } else {
@@ -562,6 +587,30 @@ export function createStreamScreenMethods10() {
       const action = String(current.dataset.action || "");
       if (action === "refreshStreams") {
         this.refreshStreams();
+        return;
+      }
+      if (action === "arcCycleStyle") {
+        internals.ArcStreamRulesStore.cycleStyle();
+        this._filteredStreamsCache = null;
+        this.requestRender({ delayMs: 0 });
+        return;
+      }
+      if (action === "arcCycleSort") {
+        internals.ArcStreamRulesStore.cycleSort();
+        this._filteredStreamsCache = null;
+        this.requestRender({ delayMs: 0 });
+        return;
+      }
+      if (action === "arcCycleSpeed") {
+        internals.ArcStreamRulesStore.cycleSpeedLimit();
+        this._filteredStreamsCache = null;
+        this.requestRender({ delayMs: 0 });
+        return;
+      }
+      if (action === "arcToggleLq") {
+        internals.ArcStreamRulesStore.toggleLowQualityFilter();
+        this._filteredStreamsCache = null;
+        this.requestRender({ delayMs: 0 });
         return;
       }
       if (action === "setFilter") {

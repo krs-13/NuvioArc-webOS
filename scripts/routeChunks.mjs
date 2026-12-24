@@ -44,6 +44,12 @@ export const ROUTE_CHUNK_DEFINITIONS = Object.freeze([
     exportName: "CalendarScreen"
   },
   {
+    routeName: "scout",
+    entry: "js/routes/scoutChunk.js",
+    output: "chunks/scout.js",
+    exportName: "ScoutScreen"
+  },
+  {
     routeName: "search",
     entry: "js/routes/searchChunk.js",
     output: "chunks/search.js",

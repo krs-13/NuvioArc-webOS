@@ -193,6 +193,10 @@ export function createPlayerScreenMethods15() {
                 <div class="player-controls-bar">
                   <div id="playerChapterTitle" class="player-chapter-current-title hidden"></div>
                   <div id="playerProgressShell" class="player-progress-shell focusable${isLivePlayback ? " hidden" : ""}" role="slider" aria-label="${escapeAttribute(t("cd_seek_bar", {}, "Seek bar"))}" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0" tabindex="-1" data-player-pointer-action="progress">
+                    <div id="playerSeekThumbPreview" class="player-seek-thumb-preview hidden" aria-hidden="true">
+                      <div id="playerSeekThumbFrame" class="player-seek-thumb-frame"></div>
+                      <div id="playerSeekThumbTime" class="player-seek-thumb-time">00:00</div>
+                    </div>
                     <div class="player-progress-track">
                       <div id="playerProgressBuffered" class="player-progress-buffered"></div>
                       <div id="playerProgressFill" class="player-progress-fill"></div>

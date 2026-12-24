@@ -40,6 +40,14 @@ export const ROOT_SIDEBAR_ITEMS = [
       '<path fill-rule="evenodd" d="M8 2a1 1 0 0 1 1 1v1h6V3a1 1 0 1 1 2 0v1h1a3 3 0 0 1 3 3v11a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3h1V3a1 1 0 0 1 1-1ZM5 9v9a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9H5Z"/>'
   },
   {
+    action: "gotoScout",
+    route: "scout",
+    labelKey: "nav_scout",
+    label: "Scout",
+    iconType: "material",
+    iconName: "auto_awesome"
+  },
+  {
     action: "gotoSettings",
     route: "settings",
     labelKey: "sidebar.settings",

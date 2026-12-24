@@ -368,6 +368,8 @@ export function createStreamScreenMethods05() {
       // the whole source list each keypress. The cache is keyed on the inputs
       // that affect the result and is cleared in render() when data changes.
       const cache = this._filteredStreamsCache;
+      const arcRules = internals.ArcStreamRulesStore.snapshot();
+      const arcKey = `${arcRules.style}|${arcRules.listSort}|${arcRules.speedLimitMbps}|${arcRules.stayWithinSpeed}|${arcRules.hideLowQualityGroups}|${arcRules.hideUpscales}|${arcRules.boostTrustedGroups}`;
       // The party host's shared link is listed first in every filter (Android).
       const shared = this.getPartySharedEntry();
       if (
@@ -375,18 +377,24 @@ export function createStreamScreenMethods05() {
         cache.streams === this.streams &&
         cache.chips === this.sourceChips &&
         cache.filter === filter &&
-        cache.shared === shared
+        cache.shared === shared &&
+        cache.arcKey === arcKey
       ) {
         return cache.result;
       }
       const orderedStreams = sortStreamsByAddonOrder(this.streams, this.sourceChips);
       const filtered = filter === "all" ? orderedStreams : orderedStreams.filter((stream) => stream.addonName === filter);
-      const result = shared ? [shared, ...filtered] : filtered;
+      const arcApplied = internals.applyArcStreamRules(filtered, arcRules, {
+        itemType: this.params?.itemType,
+        runtimeSeconds: Number(this.params?.runtimeSeconds || 0) || 0
+      });
+      const result = shared ? [shared, ...arcApplied.streams] : arcApplied.streams;
       this._filteredStreamsCache = {
         streams: this.streams,
         chips: this.sourceChips,
         filter,
         shared,
+        arcKey,
         result
       };
       return result;
