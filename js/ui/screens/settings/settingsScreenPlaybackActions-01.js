@@ -24,6 +24,8 @@ const AUTOPLAY_REGEX_PRESETS = [
   ["autoplay_regex_preset_no_remux_hdr", "No Remux/HDR", "(?is)^(?!.*\\b(hdr|hdr10|dv|dolby|vision|hevc|remux|2160p)\\b).+$"]
 ];
 import * as internals from "./settingsScreenContext.js";
+import { ArcStreamRulesStore } from "../../../data/local/arcStreamRulesStore.js";
+import { clearDailyScoutPicksCache } from "../../../core/scout/scoutEngine.js";
 
 export function registerPlaybackActionsPart01(model) {
   const {
@@ -58,6 +60,32 @@ export function registerPlaybackActionsPart01(model) {
   });
   this.actionMap.set("playback:toggle:p2p", () => {
     this.toggleExpandedSection("playback", "p2p");
+  });
+  this.actionMap.set("playback:toggle:arc", () => {
+    this.toggleExpandedSection("playback", "arc");
+  });
+  this.actionMap.set("playback:arc:style", () => {
+    ArcStreamRulesStore.cycleStyle();
+  });
+  this.actionMap.set("playback:arc:sort", () => {
+    ArcStreamRulesStore.cycleSort();
+  });
+  this.actionMap.set("playback:arc:speedLimit", () => {
+    ArcStreamRulesStore.cycleSpeedLimit();
+  });
+  this.actionMap.set("playback:arc:stayWithinSpeed", () => {
+    const current = ArcStreamRulesStore.snapshot();
+    ArcStreamRulesStore.set({ stayWithinSpeed: !current.stayWithinSpeed });
+  });
+  this.actionMap.set("playback:arc:hideLq", () => {
+    ArcStreamRulesStore.toggleLowQualityFilter();
+  });
+  this.actionMap.set("playback:arc:hideUpscales", () => {
+    const current = ArcStreamRulesStore.snapshot();
+    ArcStreamRulesStore.set({ hideUpscales: !current.hideUpscales });
+  });
+  this.actionMap.set("playback:arc:refreshScout", () => {
+    clearDailyScoutPicksCache();
   });
 
   this.actionMap.set("playback:autoplay", () => {

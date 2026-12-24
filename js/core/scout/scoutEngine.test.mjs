@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   buildScoutDiscoverParams,
+  extractScoutHistorySeeds,
   rankScoutRecommendations,
   sliceAwardIds
 } from "./scoutEngine.js";
@@ -59,6 +60,24 @@ test("rankScoutRecommendations deduplicates, excludes watched seeds, and ranks h
   assert.deepEqual(
     items.map((item) => item.id),
     ["tmdb:2", "tmdb:1"]
+  );
+});
+
+test("extractScoutHistorySeeds extracts and deduplicates IMDb and TMDB entries sorted by recency", () => {
+  const seeds = extractScoutHistorySeeds({
+    progressItems: [
+      { contentId: "tt15239678", contentType: "movie", title: "Dune: Part Two", updatedAt: 200 },
+      { contentId: "tt0944947:1:1", contentType: "series", title: "Game of Thrones", updatedAt: 100 }
+    ],
+    watchedItems: [
+      { contentId: "tt15239678", contentType: "movie", watchedAt: 150 },
+      { contentId: "tmdb:157336", contentType: "movie", title: "Interstellar", watchedAt: 300 }
+    ],
+    savedItems: [{ contentId: "tmdb:603", contentType: "movie", title: "The Matrix", updatedAt: 50 }]
+  });
+  assert.deepEqual(
+    seeds.map((s) => `${s.source}:${s.id}`),
+    ["progress:tt15239678", "progress:tt0944947", "watched:tmdb:157336", "saved:tmdb:603"]
   );
 });
 

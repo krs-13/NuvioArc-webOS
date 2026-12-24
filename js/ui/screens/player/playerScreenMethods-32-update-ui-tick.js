@@ -281,12 +281,14 @@ export function createPlayerScreenMethods32() {
       const box = this.container?.querySelector?.("#playerSeekThumbPreview");
       if (!box) return;
       if (this.seekPreviewSeconds == null) {
+        box.hidden = true;
         box.classList.add("hidden");
         return;
       }
       const session = this.ensureSeekThumbnailSession();
       const preview = session?.ready ? session.getPreview(Math.max(0, Number(positionSeconds) || 0) * 1000) : null;
       if (!preview || !preview.url) {
+        box.hidden = true;
         box.classList.add("hidden");
         return;
       }
@@ -313,6 +315,7 @@ export function createPlayerScreenMethods32() {
       }
       const pct = clamp(Number(progress) * 100, 8, 92);
       box.style.left = `${pct.toFixed(2)}%`;
+      box.hidden = false;
       box.classList.remove("hidden");
     },
     renderSeekOverlay() {

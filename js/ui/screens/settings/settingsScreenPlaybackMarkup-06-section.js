@@ -4,6 +4,11 @@ import { renderPlaybackInterfaceBody } from "./settingsScreenPlaybackMarkup-03-i
 import { renderPlaybackAudioBody } from "./settingsScreenPlaybackMarkup-02-audio.js";
 import { renderPlaybackSubtitleBody } from "./settingsScreenPlaybackMarkup-04-subtitles.js";
 import { renderPlaybackP2pBody } from "./settingsScreenPlaybackMarkup-05-p2p.js";
+import {
+  ArcStreamRulesStore,
+  ARC_SORT_LABELS,
+  ARC_STYLE_LABELS
+} from "../../../data/local/arcStreamRulesStore.js";
 
 export function renderPlaybackSectionMarkup(model) {
   const {
@@ -80,6 +85,53 @@ export function renderPlaybackSectionMarkup(model) {
           </div>
         `
     : "";
+  const arcRules = ArcStreamRulesStore.snapshot();
+  const arcBody = `
+          <div class="settings-stack">
+            ${this.renderActionRow({
+              focusKey: "playback:arc:style",
+              title: t("arc_viewing_style", {}, "Viewing Style"),
+              subtitle: t("arc_viewing_style_sub", {}, "Preset used to rank streams (Home Cinema, 4K Stream, HD 1080p, Data Saver, Quick Start, Anime)."),
+              value: ARC_STYLE_LABELS[arcRules.style] || arcRules.style
+            })}
+            ${this.renderActionRow({
+              focusKey: "playback:arc:sort",
+              title: t("arc_stream_sort", {}, "Stream Sort"),
+              subtitle: t("arc_stream_sort_sub", {}, "How streams are ordered within the list."),
+              value: ARC_SORT_LABELS[arcRules.listSort] || arcRules.listSort
+            })}
+            ${this.renderActionRow({
+              focusKey: "playback:arc:speedLimit",
+              title: t("arc_speed_limit", {}, "Internet Speed Limit"),
+              subtitle: t("arc_speed_limit_sub", {}, "Flags or demotes streams estimated above 60% of your connection speed."),
+              value: arcRules.speedLimitMbps > 0 ? `${arcRules.speedLimitMbps} Mbps` : t("common_off", {}, "Off")
+            })}
+            ${this.renderToggleRow({
+              focusKey: "playback:arc:stayWithinSpeed",
+              title: t("arc_stay_within_speed", {}, "Stay Within Speed Limit"),
+              subtitle: t("arc_stay_within_speed_sub", {}, "Move streams that may buffer below streams that fit your speed."),
+              checked: Boolean(arcRules.stayWithinSpeed)
+            })}
+            ${this.renderToggleRow({
+              focusKey: "playback:arc:hideLq",
+              title: t("arc_hide_lq", {}, "Hide Low-Quality Groups"),
+              subtitle: t("arc_hide_lq_sub", {}, "Filter out TRaSH-excluded and heavily compressed release groups when alternatives exist."),
+              checked: Boolean(arcRules.hideLowQualityGroups)
+            })}
+            ${this.renderToggleRow({
+              focusKey: "playback:arc:hideUpscales",
+              title: t("arc_hide_upscales", {}, "Hide AI Upscales"),
+              subtitle: t("arc_hide_upscales_sub", {}, "Avoid releases labelled as upscaled or AI-enhanced when alternatives exist."),
+              checked: Boolean(arcRules.hideUpscales)
+            })}
+            ${this.renderActionRow({
+              focusKey: "playback:arc:refreshScout",
+              title: t("arc_refresh_scout", {}, "Refresh Scout Recommendations"),
+              subtitle: t("arc_refresh_scout_sub", {}, "Rebuild Scout's recently watched and daily picks cache on next visit."),
+              value: t("cd_refresh", {}, "Refresh")
+            })}
+          </div>
+        `;
   return `
           ${this.renderSectionHeader(SECTION_META.find((item) => item.id === "playback"))}
           <div class="settings-group-card settings-group-card-fill">
@@ -151,6 +203,14 @@ export function renderPlaybackSectionMarkup(model) {
                 subtitle: t("settings_p2p_subtitle"),
                 expanded: Boolean(expanded.p2p),
                 bodyHtml: p2pBody
+              })}
+              ${this.renderCollapsibleRow({
+                focusKey: "playback:toggle:arc",
+                leadingIcon: "auto_awesome",
+                title: t("arc_settings_title", {}, "Nuvio Arc (Streams & Scout)"),
+                subtitle: t("arc_settings_sub", {}, "Viewing styles, speed limit, release-group filters and Scout cache."),
+                expanded: Boolean(expanded.arc),
+                bodyHtml: arcBody
               })}
             </div>
           </div>

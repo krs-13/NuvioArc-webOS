@@ -1,9 +1,12 @@
 import { TMDB_API_KEY } from "../../config.js";
 import { TmdbSettingsStore } from "../../data/local/tmdbSettingsStore.js";
 import { LocalStore } from "../storage/localStore.js";
-import { fetchTmdbJson } from "../tmdb/tmdbService.js";
-import { watchProgressRepository } from "../../data/repository/watchProgressRepository.js";
-import { savedLibraryRepository } from "../../data/repository/savedLibraryRepository.js";
+import { TmdbService, fetchTmdbJson } from "../tmdb/tmdbService.js";
+import { ProfileManager } from "../profile/profileManager.js";
+import { WatchProgressStore } from "../../data/local/watchProgressStore.js";
+import { WatchedItemsStore } from "../../data/local/watchedItemsStore.js";
+import { SavedLibraryStore } from "../../data/local/savedLibraryStore.js";
+import { I18n } from "../../i18n/index.js";
 import {
   DEFAULT_SCOUT_FILTERS,
   SCOUT_AWARDS,
@@ -12,16 +15,26 @@ import {
   SCOUT_DECADES,
   SCOUT_MOODS,
   SCOUT_RUNTIMES,
-  findPreset
+  findPreset,
+  isPortugueseLocale,
+  scoutLabel
 } from "./scoutPresets.js";
 
 const TMDB_BASE_URL = "https://api.themoviedb.org/3";
 const TMDB_POSTER_BASE = "https://image.tmdb.org/t/p/w342";
 const TMDB_BACKDROP_BASE = "https://image.tmdb.org/t/p/w1280";
-const DAILY_PICKS_KEY = "scout_daily_picks_v1";
+const DAILY_PICKS_KEY = "scout_daily_picks_v2";
 const DAILY_PICKS_TTL_MS = 24 * 60 * 60 * 1000;
 
 let cachedAwardsData = null;
+
+function activeProfileId() {
+  try {
+    return String(ProfileManager.getActiveProfileId?.() || "1");
+  } catch (_) {
+    return "1";
+  }
+}
 
 function resolveTmdbApiKey() {
   try {
@@ -42,7 +55,21 @@ function resolveTmdbLanguage() {
   } catch (_) {
     // ignore
   }
-  return "en-US";
+  try {
+    const appLang = String(I18n.getLanguage?.() || "").trim();
+    if (appLang) return appLang.toLowerCase().startsWith("pt") ? "pt-BR" : appLang;
+  } catch (_) {
+    // ignore
+  }
+  return isPortugueseLocale() ? "pt-BR" : "en-US";
+}
+
+function usePortuguese() {
+  try {
+    return isPortugueseLocale(I18n.getLanguage?.() || resolveTmdbLanguage());
+  } catch (_) {
+    return isPortugueseLocale();
+  }
 }
 
 function normalizeTmdbItem(item = {}, mediaType = "movie") {
@@ -137,14 +164,18 @@ export function buildScoutDiscoverParams(filters = {}, mediaType = "movie", page
   return params;
 }
 
-export function sliceAwardIds(awardEntry = null, { wonOnly = true, limit = 16, mediaType = "movie" } = {}) {
+export function sliceAwardIds(
+  awardEntry = null,
+  { wonOnly = true, limit = 16, mediaType = "movie" } = {}
+) {
   if (!awardEntry || typeof awardEntry !== "object") return [];
   const isSeries = mediaType === "series" || mediaType === "tv";
   const bucket = isSeries ? "tv" : "movie";
   const won = Array.isArray(awardEntry?.won?.[bucket]) ? awardEntry.won[bucket] : [];
-  const nominated = !wonOnly && Array.isArray(awardEntry?.nominated?.[bucket])
-    ? awardEntry.nominated[bucket]
-    : [];
+  const nominated =
+    !wonOnly && Array.isArray(awardEntry?.nominated?.[bucket])
+      ? awardEntry.nominated[bucket]
+      : [];
   const seen = new Set();
   const out = [];
   for (const id of [...won, ...nominated]) {
@@ -175,6 +206,105 @@ export function rankScoutRecommendations(candidates = [], excludeIds = new Set()
     .slice(0, limit);
 }
 
+export function extractScoutHistorySeeds({
+  progressItems = [],
+  watchedItems = [],
+  savedItems = [],
+  limit = 14
+} = {}) {
+  const sortedProgress = (Array.isArray(progressItems) ? progressItems : [])
+    .slice()
+    .sort((a, b) => Number(b?.updatedAt || 0) - Number(a?.updatedAt || 0));
+  const sortedWatched = (Array.isArray(watchedItems) ? watchedItems : [])
+    .slice()
+    .sort((a, b) => Number(b?.watchedAt || 0) - Number(a?.watchedAt || 0));
+  const sortedSaved = (Array.isArray(savedItems) ? savedItems : [])
+    .slice()
+    .sort((a, b) => Number(b?.updatedAt || 0) - Number(a?.updatedAt || 0));
+
+  const seen = new Set();
+  const seeds = [];
+
+  const pushEntry = (entry, source) => {
+    if (!entry || typeof entry !== "object") return;
+    const rawContentId = String(entry.contentId || entry.itemId || entry.id || "").trim();
+    const baseContentId = rawContentId.split(":")[0];
+    const tmdbRaw = String(entry.tmdbId || "").trim();
+    const imdbRaw = String(entry.imdbId || "").trim();
+
+    let tmdbId = "";
+    let imdbId = "";
+
+    if (/^\d+$/.test(tmdbRaw)) {
+      tmdbId = tmdbRaw;
+    } else if (/^tmdb:\d+$/i.test(rawContentId)) {
+      tmdbId = rawContentId.replace(/^tmdb:/i, "").split(":")[0];
+    } else if (/^\d+$/.test(baseContentId)) {
+      tmdbId = baseContentId;
+    }
+
+    if (/^tt\d+$/i.test(imdbRaw)) {
+      imdbId = imdbRaw.toLowerCase();
+    } else if (/^tt\d+$/i.test(baseContentId)) {
+      imdbId = baseContentId.toLowerCase();
+    }
+
+    if (!tmdbId && !imdbId) return;
+    const key = tmdbId ? `tmdb:${tmdbId}` : `imdb:${imdbId}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+
+    const rawType = String(entry.contentType || entry.type || entry.itemType || "").toLowerCase();
+    const type = ["series", "tv", "show", "anime"].includes(rawType) ? "series" : "movie";
+    const name = String(entry.title || entry.name || "").trim();
+    const timestamp = Number(entry.updatedAt || entry.watchedAt || 0) || 0;
+
+    seeds.push({
+      id: tmdbId ? `tmdb:${tmdbId}` : imdbId,
+      tmdbId,
+      imdbId,
+      type,
+      name,
+      source,
+      timestamp
+    });
+  };
+
+  sortedProgress.forEach((entry) => pushEntry(entry, "progress"));
+  sortedWatched.forEach((entry) => pushEntry(entry, "watched"));
+  sortedSaved.forEach((entry) => pushEntry(entry, "saved"));
+
+  return seeds.slice(0, Math.max(1, Number(limit) || 14));
+}
+
+async function resolveSeedToTmdbItem(seed, apiKey, lang, signal) {
+  let tmdbId = seed.tmdbId;
+  if (!tmdbId && seed.imdbId) {
+    tmdbId = await TmdbService.ensureTmdbId(seed.imdbId, seed.type, {
+      requireEnabled: false,
+      signal
+    }).catch(() => null);
+  }
+  if (!tmdbId) return null;
+
+  const endpoint = seed.type === "series" ? "tv" : "movie";
+  const url = `${TMDB_BASE_URL}/${endpoint}/${encodeURIComponent(tmdbId)}?api_key=${encodeURIComponent(apiKey)}&language=${encodeURIComponent(lang)}`;
+  const json = await fetchTmdbJson(url, { signal }).catch(() => null);
+  if (!json) return null;
+  const item = normalizeTmdbItem(json, seed.type);
+  if (!item) return null;
+  return { ...item, _seedSource: seed.source };
+}
+
+export function clearDailyScoutPicksCache(profileId = null) {
+  try {
+    const pid = profileId || activeProfileId();
+    LocalStore.remove(`${DAILY_PICKS_KEY}_${pid}`);
+  } catch (_) {
+    // ignore
+  }
+}
+
 async function loadAwardsJson() {
   if (cachedAwardsData) return cachedAwardsData;
   const response = await fetch("assets/data/scout_awards.json");
@@ -184,14 +314,22 @@ async function loadAwardsJson() {
   return cachedAwardsData;
 }
 
-export async function loadScoutAwards(awardKey, { mediaType = "movie", wonOnly = true, limit = 16, signal = null } = {}) {
+export async function loadScoutAwards(
+  awardKey,
+  { mediaType = "movie", wonOnly = true, limit = 16, signal = null } = {}
+) {
   const apiKey = resolveTmdbApiKey();
   if (!apiKey) return [];
   const awards = await loadAwardsJson().catch(() => null);
   const entry = awards?.[awardKey];
   if (!entry) return [];
 
-  const targetType = mediaType === "series" && entry?.won?.tv?.length ? "series" : entry?.won?.movie?.length ? "movie" : "series";
+  const targetType =
+    mediaType === "series" && entry?.won?.tv?.length
+      ? "series"
+      : entry?.won?.movie?.length
+        ? "movie"
+        : "series";
   const ids = sliceAwardIds(entry, { wonOnly, limit, mediaType: targetType });
   if (!ids.length) return [];
 
@@ -209,6 +347,7 @@ export async function loadScoutAwards(awardKey, { mediaType = "movie", wonOnly =
 
 export async function queryScoutTitles(filters = {}, { page = 1, signal = null } = {}) {
   const merged = { ...DEFAULT_SCOUT_FILTERS, ...(filters || {}) };
+  const pt = usePortuguese();
   if (merged.award && merged.award !== "none") {
     const preset = findPreset(SCOUT_AWARDS, merged.award);
     const items = await loadScoutAwards(preset.id, {
@@ -217,12 +356,16 @@ export async function queryScoutTitles(filters = {}, { page = 1, signal = null }
       limit: 18,
       signal
     });
-    return { items, title: preset.label };
+    return { items, title: scoutLabel(preset, pt) };
   }
 
   const apiKey = resolveTmdbApiKey();
   if (!apiKey) {
-    return { items: [], title: "TMDB API key required", needsTmdbKey: true };
+    return {
+      items: [],
+      title: pt ? "Chave da API TMDB necessária" : "TMDB API key required",
+      needsTmdbKey: true
+    };
   }
 
   const lang = resolveTmdbLanguage();
@@ -246,51 +389,55 @@ export async function queryScoutTitles(filters = {}, { page = 1, signal = null }
   );
 
   allItems.sort((a, b) => Number(b.imdbRating || 0) - Number(a.imdbRating || 0));
-  return { items: allItems.slice(0, 30), title: "Scout Picks" };
+  return { items: allItems.slice(0, 30), title: pt ? "Explorar no Scout" : "Explore with Scout" };
 }
 
-function collectSeedItems() {
-  const seeds = [];
-  const seen = new Set();
-  const push = (entry) => {
-    const rawId = String(entry?.contentId || entry?.id || entry?.tmdbId || "").trim();
-    const tmdbMatch = rawId.match(/^(?:tmdb:)?(\d+)$/);
-    if (!tmdbMatch) return;
-    const tmdbId = tmdbMatch[1];
-    if (seen.has(tmdbId)) return;
-    seen.add(tmdbId);
-    const type = ["series", "tv", "show"].includes(String(entry?.contentType || entry?.type || "").toLowerCase())
-      ? "series"
-      : "movie";
-    seeds.push({
-      id: `tmdb:${tmdbId}`,
-      tmdbId,
-      type,
-      name: String(entry?.name || entry?.title || "").trim()
-    });
+function readProfileSeeds() {
+  const profileId = activeProfileId();
+  let progressItems = [];
+  let watchedItems = [];
+  let savedItems = [];
+  try {
+    progressItems = WatchProgressStore.listForProfile?.(profileId) || [];
+  } catch (_) {
+    progressItems = [];
+  }
+  try {
+    watchedItems = WatchedItemsStore.listForProfile?.(profileId) || [];
+  } catch (_) {
+    watchedItems = [];
+  }
+  try {
+    savedItems = SavedLibraryStore.listForProfile?.(profileId) || [];
+  } catch (_) {
+    savedItems = [];
+  }
+  return {
+    profileId,
+    seeds: extractScoutHistorySeeds({ progressItems, watchedItems, savedItems, limit: 14 })
   };
-
-  try {
-    const progress = watchProgressRepository.getAll?.() || [];
-    (Array.isArray(progress) ? progress : []).slice(0, 10).forEach(push);
-  } catch (_) {
-    // ignore
-  }
-  try {
-    const saved = savedLibraryRepository.getAll?.() || [];
-    (Array.isArray(saved) ? saved : []).slice(0, 10).forEach(push);
-  } catch (_) {
-    // ignore
-  }
-  return seeds.slice(0, 4);
 }
 
 export async function getDailyScoutPicks({ forceRefresh = false, signal = null } = {}) {
   const now = Date.now();
+  const pt = usePortuguese();
+  const { profileId, seeds } = readProfileSeeds();
+  const seedSignature = seeds
+    .slice(0, 6)
+    .map((s) => s.id)
+    .join(",");
+  const cacheKey = `${DAILY_PICKS_KEY}_${profileId}`;
+
   if (!forceRefresh) {
     try {
-      const cached = LocalStore.get(DAILY_PICKS_KEY, null);
-      if (cached && cached.builtAt && now - cached.builtAt < DAILY_PICKS_TTL_MS && Array.isArray(cached.shelves)) {
+      const cached = LocalStore.get(cacheKey, null);
+      if (
+        cached &&
+        cached.builtAt &&
+        now - cached.builtAt < DAILY_PICKS_TTL_MS &&
+        cached.seedSignature === seedSignature &&
+        Array.isArray(cached.shelves)
+      ) {
         return cached;
       }
     } catch (_) {
@@ -300,29 +447,38 @@ export async function getDailyScoutPicks({ forceRefresh = false, signal = null }
 
   const apiKey = resolveTmdbApiKey();
   if (!apiKey) {
-    return { builtAt: now, shelves: [], needsTmdbKey: true };
+    return { builtAt: now, seedSignature, shelves: [], needsTmdbKey: true };
   }
 
-  const lang = encodeURIComponent(resolveTmdbLanguage());
-  const seeds = collectSeedItems();
-  const excludeIds = new Set(seeds.flatMap((s) => [s.id, s.tmdbId]));
+  const lang = resolveTmdbLanguage();
+  const resolvedItems = (
+    await Promise.all(seeds.map((seed) => resolveSeedToTmdbItem(seed, apiKey, lang, signal)))
+  ).filter(Boolean);
+
+  const recentWatchedItems = resolvedItems
+    .filter((item) => item._seedSource === "progress" || item._seedSource === "watched")
+    .slice(0, 12);
+
+  const excludeIds = new Set(resolvedItems.flatMap((s) => [s.id, s.tmdbId]));
   const shelves = [];
   const allCandidates = [];
 
-  for (const seed of seeds.slice(0, 2)) {
-    const endpoint = seed.type === "series" ? "tv" : "movie";
-    const url = `${TMDB_BASE_URL}/${endpoint}/${seed.tmdbId}/recommendations?api_key=${encodeURIComponent(apiKey)}&language=${lang}&page=1`;
+  for (const seedItem of resolvedItems.slice(0, 2)) {
+    const endpoint = seedItem.type === "series" ? "tv" : "movie";
+    const url = `${TMDB_BASE_URL}/${endpoint}/${encodeURIComponent(seedItem.tmdbId)}/recommendations?api_key=${encodeURIComponent(apiKey)}&language=${encodeURIComponent(lang)}&page=1`;
     const json = await fetchTmdbJson(url, { signal }).catch(() => null);
     const items = (Array.isArray(json?.results) ? json.results : [])
-      .map((raw) => normalizeTmdbItem(raw, seed.type))
+      .map((raw) => normalizeTmdbItem(raw, seedItem.type))
       .filter(Boolean)
       .slice(0, 18);
     if (items.length) {
       allCandidates.push(...items);
-      if (seed.name) {
+      if (seedItem.name) {
         shelves.push({
-          id: `because_${seed.tmdbId}`,
-          title: `Because you watched ${seed.name}`,
+          id: `because_${seedItem.tmdbId}`,
+          title: pt
+            ? `Porque você assistiu ${seedItem.name}`
+            : `Because you watched ${seedItem.name}`,
           items
         });
       }
@@ -333,12 +489,20 @@ export async function getDailyScoutPicks({ forceRefresh = false, signal = null }
   if (pickedForYou.length) {
     shelves.unshift({
       id: "picked_for_you",
-      title: "Picked for you",
+      title: pt ? "Escolhidos para você" : "Picked for you",
       items: pickedForYou
     });
   }
 
-  const gemsUrl = `${TMDB_BASE_URL}/discover/movie?api_key=${encodeURIComponent(apiKey)}&language=${lang}&sort_by=vote_average.desc&vote_average.gte=7.2&vote_count.gte=150&vote_count.lte=1500&include_adult=false&page=1`;
+  if (recentWatchedItems.length) {
+    shelves.unshift({
+      id: "recently_watched",
+      title: pt ? "Recentemente assistidos" : "Recently watched",
+      items: recentWatchedItems
+    });
+  }
+
+  const gemsUrl = `${TMDB_BASE_URL}/discover/movie?api_key=${encodeURIComponent(apiKey)}&language=${encodeURIComponent(lang)}&sort_by=vote_average.desc&vote_average.gte=7.2&vote_count.gte=150&vote_count.lte=1500&include_adult=false&page=1`;
   const gemsJson = await fetchTmdbJson(gemsUrl, { signal }).catch(() => null);
   const hiddenGems = (Array.isArray(gemsJson?.results) ? gemsJson.results : [])
     .map((raw) => normalizeTmdbItem(raw, "movie"))
@@ -347,14 +511,14 @@ export async function getDailyScoutPicks({ forceRefresh = false, signal = null }
   if (hiddenGems.length) {
     shelves.push({
       id: "hidden_gems",
-      title: "Hidden gems",
+      title: pt ? "Joias escondidas" : "Hidden gems",
       items: hiddenGems
     });
   }
 
-  const result = { builtAt: now, shelves };
+  const result = { builtAt: now, seedSignature, shelves };
   try {
-    LocalStore.set(DAILY_PICKS_KEY, result);
+    LocalStore.set(cacheKey, result);
   } catch (_) {
     // ignore
   }

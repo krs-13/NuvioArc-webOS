@@ -113,7 +113,10 @@ test("Player Interface group sits between Skip Segments and Audio", async () => 
         renderPlaybackInterfaceBody: () => "<interface>",
         renderPlaybackAudioBody: () => "<audio>",
         renderPlaybackSubtitleBody: () => "<subtitles>",
-        renderPlaybackP2pBody: () => "<p2p>"
+        renderPlaybackP2pBody: () => "<p2p>",
+        ArcStreamRulesStore: { snapshot: () => ({ style: "CUSTOM", listSort: "SOURCE_ORDER", speedLimitMbps: 0 }) },
+        ARC_SORT_LABELS: { SOURCE_ORDER: "Source Order" },
+        ARC_STYLE_LABELS: { CUSTOM: "Custom" }
       }
     }
   );
@@ -122,6 +125,8 @@ test("Player Interface group sits between Skip Segments and Audio", async () => 
     {
       expandedSections: { playback: {} },
       renderSectionHeader: () => "",
+      renderActionRow: () => "",
+      renderToggleRow: () => "",
       renderCollapsibleRow: ({ focusKey, bodyHtml }) => {
         rows.push({ focusKey, bodyHtml });
         return "";
@@ -138,7 +143,8 @@ test("Player Interface group sits between Skip Segments and Audio", async () => 
       "playback:toggle:interface",
       "playback:toggle:audio",
       "playback:toggle:subtitles",
-      "playback:toggle:p2p"
+      "playback:toggle:p2p",
+      "playback:toggle:arc"
     ]
   );
   assert.deepEqual(
@@ -244,7 +250,10 @@ test("webOS exposes the Buffer & Network group and shows the configured size", a
         renderPlaybackInterfaceBody: () => "<interface>",
         renderPlaybackAudioBody: () => "<audio>",
         renderPlaybackSubtitleBody: () => "<subtitles>",
-        renderPlaybackP2pBody: () => "<p2p>"
+        renderPlaybackP2pBody: () => "<p2p>",
+        ArcStreamRulesStore: { snapshot: () => ({ style: "CUSTOM", listSort: "SOURCE_ORDER", speedLimitMbps: 0 }) },
+        ARC_SORT_LABELS: { SOURCE_ORDER: "Source Order" },
+        ARC_STYLE_LABELS: { CUSTOM: "Custom" }
       }
     }
   );

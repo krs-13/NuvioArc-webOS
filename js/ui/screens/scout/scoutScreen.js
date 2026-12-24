@@ -1,6 +1,7 @@
 import { Router } from "../../navigation/routerState.js";
 import { ScreenUtils } from "../../navigation/screen.js";
 import { Platform } from "../../../platform/index.js";
+import { I18n } from "../../../i18n/index.js";
 import { escapeHtml } from "../home/homeUtils.js";
 import {
   DEFAULT_SCOUT_FILTERS,
@@ -11,7 +12,9 @@ import {
   SCOUT_MEDIA_TYPES,
   SCOUT_MOODS,
   SCOUT_RUNTIMES,
-  findPreset
+  findPreset,
+  isPortugueseLocale,
+  scoutLabel
 } from "../../../core/scout/scoutPresets.js";
 import { getDailyScoutPicks, queryScoutTitles } from "../../../core/scout/scoutEngine.js";
 
@@ -19,6 +22,14 @@ function cyclePreset(list, currentId) {
   const idx = list.findIndex((entry) => entry.id === currentId);
   if (idx < 0) return list[0].id;
   return list[(idx + 1) % list.length].id;
+}
+
+function usePt() {
+  try {
+    return isPortugueseLocale(I18n.getLanguage?.());
+  } catch (_) {
+    return isPortugueseLocale();
+  }
 }
 
 export const ScoutScreen = {
@@ -48,6 +59,7 @@ export const ScoutScreen = {
 
   async loadData({ forceDaily = false } = {}) {
     const signal = this.abortController?.signal || null;
+    const pt = usePt();
     this.loading = true;
     this.error = "";
     this.render();
@@ -63,12 +75,16 @@ export const ScoutScreen = {
       this.discoverItems = Array.isArray(discoverRes?.items) ? discoverRes.items : [];
       this.dailyShelves = Array.isArray(dailyRes?.shelves) ? dailyRes.shelves : [];
       if (discoverRes?.needsTmdbKey && !this.discoverItems.length && !this.dailyShelves.length) {
-        this.error = "Configure a TMDB API key in Settings to use Scout.";
+        this.error = pt
+          ? "Configure uma chave da API TMDB nas Configurações para usar o Scout."
+          : "Configure a TMDB API key in Settings to use Scout.";
       }
       this.focusedItem = this.discoverItems[0] || this.dailyShelves[0]?.items?.[0] || null;
     } catch (err) {
       if (signal?.aborted) return;
-      this.error = String(err?.message || "Unable to load Scout recommendations.");
+      this.error = String(
+        err?.message || (pt ? "Não foi possível carregar o Scout." : "Unable to load Scout recommendations.")
+      );
     } finally {
       this.loading = false;
       this.render();
@@ -92,29 +108,35 @@ export const ScoutScreen = {
   },
 
   getFilterChips() {
+    const pt = usePt();
     return [
-      { key: "mediaType", label: findPreset(SCOUT_MEDIA_TYPES, this.filters.mediaType).label, list: SCOUT_MEDIA_TYPES },
-      { key: "mood", label: findPreset(SCOUT_MOODS, this.filters.mood).label, list: SCOUT_MOODS },
-      { key: "runtime", label: findPreset(SCOUT_RUNTIMES, this.filters.runtime).label, list: SCOUT_RUNTIMES },
-      { key: "couch", label: findPreset(SCOUT_COUCH, this.filters.couch).label, list: SCOUT_COUCH },
-      { key: "decade", label: findPreset(SCOUT_DECADES, this.filters.decade).label, list: SCOUT_DECADES },
-      { key: "country", label: findPreset(SCOUT_COUNTRIES, this.filters.country).label, list: SCOUT_COUNTRIES },
-      { key: "award", label: findPreset(SCOUT_AWARDS, this.filters.award).label, list: SCOUT_AWARDS },
-      { key: "reset", label: "Reset", list: null }
+      { key: "mediaType", label: scoutLabel(findPreset(SCOUT_MEDIA_TYPES, this.filters.mediaType), pt), list: SCOUT_MEDIA_TYPES },
+      { key: "mood", label: scoutLabel(findPreset(SCOUT_MOODS, this.filters.mood), pt), list: SCOUT_MOODS },
+      { key: "runtime", label: scoutLabel(findPreset(SCOUT_RUNTIMES, this.filters.runtime), pt), list: SCOUT_RUNTIMES },
+      { key: "couch", label: scoutLabel(findPreset(SCOUT_COUCH, this.filters.couch), pt), list: SCOUT_COUCH },
+      { key: "decade", label: scoutLabel(findPreset(SCOUT_DECADES, this.filters.decade), pt), list: SCOUT_DECADES },
+      { key: "country", label: scoutLabel(findPreset(SCOUT_COUNTRIES, this.filters.country), pt), list: SCOUT_COUNTRIES },
+      { key: "award", label: scoutLabel(findPreset(SCOUT_AWARDS, this.filters.award), pt), list: SCOUT_AWARDS },
+      { key: "reset", label: pt ? "Limpar" : "Reset", list: null }
     ];
   },
 
   getShelves() {
+    const pt = usePt();
     const shelves = [];
     if (this.discoverItems.length) {
       const awardPreset = findPreset(SCOUT_AWARDS, this.filters.award);
       const moodPreset = findPreset(SCOUT_MOODS, this.filters.mood);
       const title =
         this.filters.award !== "none"
-          ? awardPreset.label
+          ? scoutLabel(awardPreset, pt)
           : this.filters.mood !== "any"
-            ? `${moodPreset.label} Picks`
-            : "Explore with Scout";
+            ? pt
+              ? `Escolhas: ${scoutLabel(moodPreset, pt)}`
+              : `${scoutLabel(moodPreset, pt)} Picks`
+            : pt
+              ? "Explorar no Scout"
+              : "Explore with Scout";
       shelves.push({ id: "scout_discover", title, items: this.discoverItems });
     }
     this.dailyShelves.forEach((shelf) => {
@@ -127,6 +149,7 @@ export const ScoutScreen = {
 
   render() {
     if (!this.container) return;
+    const pt = usePt();
     const shelves = this.getShelves();
     const hero = this.focusedItem || shelves[0]?.items?.[0] || null;
     const chips = this.getFilterChips();
@@ -167,12 +190,19 @@ export const ScoutScreen = {
           })
           .join("")
       : this.loading
-        ? `<div class="scout-status">Curating picks with Scout...</div>`
-        : `<div class="scout-status">${escapeHtml(this.error || "No matching titles found. Try relaxing a filter.")}</div>`;
+        ? `<div class="scout-status">${escapeHtml(pt ? "Preparando sugestões no Scout..." : "Curating picks with Scout...")}</div>`
+        : `<div class="scout-status">${escapeHtml(this.error || (pt ? "Nenhum título encontrado. Tente relaxar um filtro." : "No matching titles found. Try relaxing a filter."))}</div>`;
 
     const bgStyle = hero?.background
       ? ` style="background-image:url('${escapeHtml(hero.background.replace(/'/g, "%27"))}')"`
       : "";
+
+    const metaPills = [
+      hero?.releaseInfo ? `<span class="scout-meta-pill">${escapeHtml(hero.releaseInfo)}</span>` : "",
+      hero?.imdbRating ? `<span class="scout-meta-pill is-rating">★ ${escapeHtml(hero.imdbRating)}</span>` : ""
+    ]
+      .filter(Boolean)
+      .join("");
 
     this.container.innerHTML = `
       <div class="scout-shell">
@@ -180,9 +210,12 @@ export const ScoutScreen = {
         <div class="scout-backdrop-scrim"></div>
         <div class="scout-content">
           <header class="scout-hero">
-            <div class="scout-kicker">SCOUT • PERSONAL CURATOR</div>
-            <h1 class="scout-title">${escapeHtml(hero?.name || "Scout")}</h1>
-            ${hero?.overview ? `<p class="scout-overview">${escapeHtml(hero.overview.slice(0, 220))}${hero.overview.length > 220 ? "…" : ""}</p>` : ""}
+            <div class="scout-kicker">${escapeHtml(pt ? "SCOUT • CURADORIA PESSOAL" : "SCOUT • PERSONAL CURATOR")}</div>
+            <div class="scout-title-row">
+              <h1 class="scout-title">${escapeHtml(hero?.name || "Scout")}</h1>
+              ${metaPills ? `<div class="scout-meta-pills">${metaPills}</div>` : ""}
+            </div>
+            ${hero?.overview ? `<p class="scout-overview">${escapeHtml(hero.overview)}</p>` : ""}
             <div class="scout-filter-bar">${chipsMarkup}</div>
           </header>
           <main class="scout-shelves">${shelvesMarkup}</main>
@@ -194,9 +227,14 @@ export const ScoutScreen = {
       node.addEventListener("click", () => this.activateNode(node));
     });
 
-    const focusedNode = this.container.querySelector(".focusable.focused");
-    if (focusedNode?.scrollIntoView) {
-      focusedNode.scrollIntoView({ block: "nearest", inline: "nearest" });
+    const content = this.container.querySelector(".scout-content");
+    if (this.focusRow === 0 && content) {
+      content.scrollTop = 0;
+    } else {
+      const focusedNode = this.container.querySelector(".focusable.focused");
+      if (focusedNode?.scrollIntoView) {
+        focusedNode.scrollIntoView({ block: "nearest", inline: "center" });
+      }
     }
   },
 
@@ -219,7 +257,11 @@ export const ScoutScreen = {
       const itemId = String(node.dataset.itemId || "");
       const itemType = String(node.dataset.itemType || "movie");
       if (itemId) {
-        Router.navigate("detail", { itemId, itemType, fallbackBackdrop: this.focusedItem?.background || "" });
+        Router.navigate("detail", {
+          itemId,
+          itemType,
+          fallbackBackdrop: this.focusedItem?.background || ""
+        });
       }
     }
   },
@@ -235,7 +277,6 @@ export const ScoutScreen = {
     const totalRows = 1 + shelves.length;
 
     if (code === 37) {
-      // Left
       event?.preventDefault?.();
       this.focusCol = Math.max(0, this.focusCol - 1);
       this.syncFocusedItem(shelves);
@@ -243,29 +284,35 @@ export const ScoutScreen = {
       return;
     }
     if (code === 39) {
-      // Right
       event?.preventDefault?.();
-      const maxCol = this.focusRow === 0 ? this.getFilterChips().length - 1 : Math.max(0, (shelves[this.focusRow - 1]?.items?.length || 1) - 1);
+      const maxCol =
+        this.focusRow === 0
+          ? this.getFilterChips().length - 1
+          : Math.max(0, (shelves[this.focusRow - 1]?.items?.length || 1) - 1);
       this.focusCol = Math.min(maxCol, this.focusCol + 1);
       this.syncFocusedItem(shelves);
       this.render();
       return;
     }
     if (code === 38) {
-      // Up
       event?.preventDefault?.();
       this.focusRow = Math.max(0, this.focusRow - 1);
-      const maxCol = this.focusRow === 0 ? this.getFilterChips().length - 1 : Math.max(0, (shelves[this.focusRow - 1]?.items?.length || 1) - 1);
+      const maxCol =
+        this.focusRow === 0
+          ? this.getFilterChips().length - 1
+          : Math.max(0, (shelves[this.focusRow - 1]?.items?.length || 1) - 1);
       this.focusCol = Math.min(this.focusCol, maxCol);
       this.syncFocusedItem(shelves);
       this.render();
       return;
     }
     if (code === 40) {
-      // Down
       event?.preventDefault?.();
       this.focusRow = Math.min(totalRows - 1, this.focusRow + 1);
-      const maxCol = this.focusRow === 0 ? this.getFilterChips().length - 1 : Math.max(0, (shelves[this.focusRow - 1]?.items?.length || 1) - 1);
+      const maxCol =
+        this.focusRow === 0
+          ? this.getFilterChips().length - 1
+          : Math.max(0, (shelves[this.focusRow - 1]?.items?.length || 1) - 1);
       this.focusCol = Math.min(this.focusCol, maxCol);
       this.syncFocusedItem(shelves);
       this.render();
