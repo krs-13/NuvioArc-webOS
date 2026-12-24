@@ -30,11 +30,17 @@ function isValidReleaseUrl(value) {
   } catch (_) {
     return false;
   }
-  if (!parsed || parsed.protocol !== "https:" || parsed.hostname !== "github.com" || parsed.auth) {
+  if (!parsed || parsed.protocol !== "https:" || parsed.auth) {
     return false;
   }
   if (parsed.port && parsed.port !== "443") return false;
   if (parsed.search || parsed.hash) return false;
+  if (parsed.hostname === "api.github.com") {
+    return /^\/repos\/krs-13\/NuvioArc-webOS\/releases\/assets\/\d+$/.test(parsed.pathname || "");
+  }
+  if (parsed.hostname !== "github.com") {
+    return false;
+  }
   return /^(?:\/krs-13\/NuvioArc-webOS|\/NuvioMedia\/NuvioTVSmart)\/releases\/download\/[A-Za-z0-9._~-]+\/[A-Za-z0-9._~-]+\.ipk$/.test(
     parsed.pathname || ""
   );
@@ -64,7 +70,11 @@ function normalizePayload(payload) {
   if (!/^[a-f0-9]{64}$/.test(sha256)) {
     throw new Error("Invalid update checksum");
   }
-  return { url: releaseUrl, sha256: sha256 };
+  return {
+    url: releaseUrl,
+    sha256: sha256,
+    authToken: String((payload && payload.authToken) || "").trim()
+  };
 }
 
 function buildInstallScript() {
@@ -277,6 +287,14 @@ function createAppUpdateInstaller(options) {
           fail("Invalid update URL");
           return;
         }
+        var headers = {
+          Accept:
+            parsed.hostname === "api.github.com" ? "application/octet-stream" : "*/*",
+          "User-Agent": "NuvioTV webOS updater"
+        };
+        if (parsed.hostname === "api.github.com" && job.authToken) {
+          headers.Authorization = "Bearer " + job.authToken;
+        }
         var requestOptions = {
           hostname: parsed.hostname,
           port: 443,
@@ -284,10 +302,7 @@ function createAppUpdateInstaller(options) {
           path: parsed.path,
           agent: false,
           rejectUnauthorized: true,
-          headers: {
-            Accept: "*/*",
-            "User-Agent": "NuvioTV webOS updater"
-          }
+          headers: headers
         };
         if (caList.length) requestOptions.ca = caList;
         var req;
@@ -528,6 +543,7 @@ function createAppUpdateInstaller(options) {
       errorText: "",
       url: normalized.url,
       sha256: normalized.sha256,
+      authToken: normalized.authToken,
       file: null,
       statusFile: path.join(runtimeDir, "nuvio-webos-update-" + stamp + "-" + id + ".status"),
       logFile: path.join(runtimeDir, "nuvio-webos-update-" + stamp + "-" + id + ".log")

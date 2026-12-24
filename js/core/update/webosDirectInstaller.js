@@ -42,10 +42,14 @@ export async function installWebOsDirectUpdate(ipk, onProgress, options = {}) {
     Number(options.pollIntervalMs) > 0 ? Number(options.pollIntervalMs) : POLL_INTERVAL_MS;
   const maxWaitMs = Number(options.maxWaitMs) > 0 ? Number(options.maxWaitMs) : MAX_WAIT_MS;
 
+  const startParams = { url: ipk?.url, sha256: ipk?.sha256 };
+  if (ipk?.authToken) {
+    startParams.authToken = ipk.authToken;
+  }
   await callService(
     request,
     "startAppUpdate",
-    { url: ipk?.url, sha256: ipk?.sha256 },
+    startParams,
     Number(options.startTimeoutMs) > 0 ? Number(options.startTimeoutMs) : 8000
   );
 

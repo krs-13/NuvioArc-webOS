@@ -1,4 +1,5 @@
 import { withRequestTimeout } from "../network/requestTimeout.js";
+import { GITHUB_UPDATE_TOKEN } from "../../config.js";
 
 const LATEST_RELEASE_URL = "https://api.github.com/repos/krs-13/NuvioArc-webOS/releases/latest";
 const DEFAULT_TIMEOUT_MS = 8000;
@@ -78,7 +79,17 @@ function findWebosPackage(release, tag, prefix) {
   const assets = Array.isArray(release?.assets) ? release.assets : [];
   const asset = assets.find((item) => names.has(item?.name));
   const url = String(asset?.browser_download_url || "");
+  const apiAssetUrl = String(asset?.url || "");
   const digest = String(asset?.digest || "").match(/^sha256:([0-9a-f]{64})$/i);
+  if (
+    digest &&
+    GITHUB_UPDATE_TOKEN &&
+    /^https:\/\/api\.github\.com\/repos\/krs-13\/NuvioArc-webOS\/releases\/assets\/\d+$/i.test(
+      apiAssetUrl
+    )
+  ) {
+    return { url: apiAssetUrl, sha256: digest[1].toLowerCase(), authToken: GITHUB_UPDATE_TOKEN };
+  }
   if (!digest || !/^https:\/\/github\.com\/(?:krs-13\/NuvioArc-webOS\/|NuvioMedia\/)/i.test(url)) {
     return null;
   }
@@ -166,11 +177,15 @@ export async function getLatestAppUpdate({
 
   return withRequestTimeout(
     async (signal) => {
+      const headers = {
+        Accept: "application/vnd.github+json"
+      };
+      if (GITHUB_UPDATE_TOKEN) {
+        headers.Authorization = `Bearer ${GITHUB_UPDATE_TOKEN}`;
+      }
       const response = await fetchImpl(LATEST_RELEASE_URL, {
         method: "GET",
-        headers: {
-          Accept: "application/vnd.github+json"
-        },
+        headers,
         cache: "no-store",
         ...(signal ? { signal } : {})
       });
