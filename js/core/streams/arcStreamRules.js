@@ -1,4 +1,5 @@
 import { sizeBytesFromStreamText } from "../debrid/streamTextSizeParser.js";
+import { normalizeMathematicalAlphanumericSymbols } from "./streamDisplayText.js";
 
 export const DEFAULT_SPEED_CEILING = 0.6;
 export const DEFAULT_MIN_REMAINING = 5;
@@ -279,16 +280,25 @@ export const TRASH_EXCLUDED_GROUPS = new Set([
   "visionxpert"
 ]);
 
+const LOW_QUALITY_REGEX = /\b(?:cam|hdcam|ts|telesync|tc|dvdscr|screener|r5|360p|480p|hc[ ._-]?hdrip)\b/i;
+
 function combinedStreamText(stream = {}) {
-  return [
+  const joined = [
     stream?.behaviorHints?.filename,
     stream?.name,
     stream?.title,
     stream?.description,
-    stream?.quality
+    stream?.quality,
+    stream?.streamPresentation?.title,
+    stream?.streamPresentation?.subtitle,
+    stream?.streamPresentation?.description,
+    stream?.raw?.name,
+    stream?.raw?.title,
+    stream?.raw?.description
   ]
     .filter(Boolean)
     .join(" ");
+  return normalizeMathematicalAlphanumericSymbols(joined);
 }
 
 function parseResolution(text, stream = {}) {
@@ -316,6 +326,9 @@ function parseSource(text) {
   return "UNKNOWN";
 }
 
+const NON_GROUP_TOKEN_REGEX =
+  /^(?:x264|x265|h264|h265|hevc|av1|aac|ac3|eac3|dts|atmos|hdr|hdr10\+?|dv|sdr|1080p|2160p|1440p|720p|480p|360p|web|web-dl|webrip|bluray|remux|proper|repack|10bit|8bit|\d+(?:\.\d+)?[dhm]?)$/i;
+
 function parseReleaseGroup(stream = {}) {
   const candidates = [
     stream?.behaviorHints?.filename,
@@ -325,13 +338,25 @@ function parseReleaseGroup(stream = {}) {
   ].filter(Boolean);
 
   for (const raw of candidates) {
-    const firstLine = String(raw).split(/\r?\n/)[0].trim();
-    const cleaned = firstLine.replace(/\.(?:mkv|mp4|avi|mov|m4v|ts|webm)$/i, "");
-    const match = cleaned.match(/-([A-Za-z0-9][A-Za-z0-9._]{0,24})(?:[\s\])]|$)/);
-    if (match) {
-      const candidate = match[1].replace(/[.)\]]+$/, "");
-      if (candidate && !/^(?:x264|x265|h264|h265|hevc|av1|aac|ac3|eac3|dts|atmos|hdr|dv|sdr|1080p|2160p|720p|480p|web|bluray|remux|proper|repack)$/i.test(candidate)) {
-        return candidate;
+    const lines = normalizeMathematicalAlphanumericSymbols(String(raw)).split(/\r?\n/);
+    for (const line of lines) {
+      const cleaned = line.trim().replace(/\.(?:mkv|mp4|avi|mov|m4v|ts|webm)$/i, "");
+      if (!cleaned) continue;
+
+      const suffixMatch = cleaned.match(/[·•|]\s*([A-Za-z0-9][A-Za-z0-9._-]{1,24})\s*$/);
+      if (suffixMatch) {
+        const candidate = suffixMatch[1].replace(/[.)\]]+$/, "");
+        if (candidate && !NON_GROUP_TOKEN_REGEX.test(candidate)) {
+          return candidate;
+        }
+      }
+
+      const match = cleaned.match(/-([A-Za-z0-9][A-Za-z0-9._]{0,24})(?:[\s\])]|$)/);
+      if (match) {
+        const candidate = match[1].replace(/[.)\]]+$/, "");
+        if (candidate && !NON_GROUP_TOKEN_REGEX.test(candidate)) {
+          return candidate;
+        }
       }
     }
   }
@@ -398,6 +423,13 @@ export function extractArcStreamTraits(stream = {}, context = {}) {
   const upscale = UPSCALE_REGEX.test(text);
   const compressedGroup = Boolean(groupLower && COMPRESSED_GROUPS.has(groupLower));
   const trashExcluded = Boolean(groupLower && TRASH_EXCLUDED_GROUPS.has(groupLower));
+  const lowQuality =
+    compressedGroup ||
+    trashExcluded ||
+    source === "CAM" ||
+    source === "DVD" ||
+    (resolution > 0 && resolution <= 480) ||
+    LOW_QUALITY_REGEX.test(text);
   const trustedBoost = trustedGroupBoost(source, groupLower);
   const readyToPlay = isReadyToPlay(stream);
   const isDualOrMulti = /\b(?:dual|multi)\b/i.test(text);
@@ -418,6 +450,7 @@ export function extractArcStreamTraits(stream = {}, context = {}) {
     upscale,
     compressedGroup,
     trashExcluded,
+    lowQuality,
     trustedBoost,
     readyToPlay,
     isDualOrMulti
@@ -566,7 +599,9 @@ export function applyArcStreamRules(streams = [], rules = {}, context = {}) {
   const hideUpscales = Boolean(rules?.hideUpscales);
   const boostTrustedGroups = rules?.boostTrustedGroups !== false;
   const requireAtmos = Boolean(rules?.requireAtmos);
-  const minimumRemaining = Math.max(0, Number(rules?.minimumRemaining ?? DEFAULT_MIN_REMAINING));
+  const defaultMinRemaining =
+    hideLowQualityGroups && style === "CUSTOM" ? 1 : DEFAULT_MIN_REMAINING;
+  const minimumRemaining = Math.max(0, Number(rules?.minimumRemaining ?? defaultMinRemaining));
 
   // Pure CUSTOM passthrough when no Arc overrides are active.
   const isNoop =
@@ -593,7 +628,7 @@ export function applyArcStreamRules(streams = [], rules = {}, context = {}) {
         : scoreStreamByStyle(traits, style === "CUSTOM" ? "RECOMMENDED" : style, boostTrustedGroups);
     const mayBuffer = Boolean(speedCeilingMbps > 0 && traits.estimatedMbps > speedCeilingMbps);
     const isExcluded =
-      (hideLowQualityGroups && (traits.compressedGroup || traits.trashExcluded)) ||
+      (hideLowQualityGroups && traits.lowQuality) ||
       (hideUpscales && traits.upscale);
     const reasons = buildReasons(traits, rules, speedCeilingMbps);
 

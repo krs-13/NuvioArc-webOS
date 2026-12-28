@@ -422,12 +422,18 @@ export function createStreamScreenMethods10() {
       if (action === "arcToggleAtmos") {
         internals.ArcStreamRulesStore.toggleAtmosFilter();
         this._filteredStreamsCache = null;
+        this.renderedMarkup = null;
+        this.renderedStreamListStable = false;
+        this.streamFocusDomCache = null;
         this.requestRender({ delayMs: 0 });
         return true;
       }
       if (action === "arcToggleLq") {
         internals.ArcStreamRulesStore.toggleLowQualityFilter();
         this._filteredStreamsCache = null;
+        this.renderedMarkup = null;
+        this.renderedStreamListStable = false;
+        this.streamFocusDomCache = null;
         this.requestRender({ delayMs: 0 });
         return true;
       }
@@ -687,12 +693,18 @@ export function createStreamScreenMethods10() {
       if (action === "arcToggleAtmos") {
         internals.ArcStreamRulesStore.toggleAtmosFilter();
         this._filteredStreamsCache = null;
+        this.renderedMarkup = null;
+        this.renderedStreamListStable = false;
+        this.streamFocusDomCache = null;
         this.requestRender({ delayMs: 0 });
         return;
       }
       if (action === "arcToggleLq") {
         internals.ArcStreamRulesStore.toggleLowQualityFilter();
         this._filteredStreamsCache = null;
+        this.renderedMarkup = null;
+        this.renderedStreamListStable = false;
+        this.streamFocusDomCache = null;
         this.requestRender({ delayMs: 0 });
         return;
       }

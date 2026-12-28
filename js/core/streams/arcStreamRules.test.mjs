@@ -122,3 +122,50 @@ test("requireAtmos keeps only Dolby Atmos streams and attaches ATMOS reason", ()
   assert.equal(result.hiddenCount, 1);
   assert.ok(result.streams.every((s) => s.arcReasons.some((r) => r.kind === "ATMOS")));
 });
+
+test("requireAtmos detects stylized Unicode Atmos labels in AIOStreams format", () => {
+  const streams = [
+    {
+      id: "plain",
+      name: "AIOStreams 4K",
+      description: "HEVC · 10bit · HDR10\nDD+ · DTS-HD MA # 5.1\n[TB] Library · FRNcR"
+    },
+    {
+      id: "unicode-atmos",
+      name: "AIOStreams 4K",
+      streamPresentation: {
+        subtitle: "𝗔𝘁𝗺𝗼𝘀 · DD+ · DTS-HD MA # 5.1 · 2.0\n[TB] ComeTorz · SUPERSONiC"
+      }
+    }
+  ];
+  const result = applyArcStreamRules(streams, {
+    style: "CUSTOM",
+    listSort: "SOURCE_ORDER",
+    requireAtmos: true
+  });
+  assert.deepEqual(
+    result.streams.map((s) => s.id),
+    ["unicode-atmos"]
+  );
+  assert.equal(result.hiddenCount, 1);
+  assert.ok(result.streams[0].arcReasons.some((r) => r.kind === "ATMOS"));
+});
+
+test("hideLowQualityGroups in CUSTOM filters multi-line YTS, CAM, and 480p down to 1 remaining", () => {
+  const streams = [
+    { id: "yts", title: "Movie (2024)\n1080p · HEVC\n🛡 [TB] Library · 𝖸𝖳𝖲" },
+    { id: "cam", title: "Movie (2024) 1080p HDCAM" },
+    { id: "sd", title: "Movie (2024) 480p WEB-DL" },
+    { id: "good", title: "Movie (2024)\n2160p · BluRay\n[TB] Library · FRNcR" }
+  ];
+  const result = applyArcStreamRules(streams, {
+    style: "CUSTOM",
+    listSort: "SOURCE_ORDER",
+    hideLowQualityGroups: true
+  });
+  assert.deepEqual(
+    result.streams.map((s) => s.id),
+    ["good"]
+  );
+  assert.equal(result.hiddenCount, 3);
+});

@@ -59,7 +59,7 @@
 .scout-kicker {
   font-size: 16px;
   letter-spacing: 0.16em;
-  color: #93c5fd;
+  color: var(--secondary-color);
   font-weight: 700;
   margin-bottom: 8px;
 }
@@ -135,8 +135,8 @@
 }
 
 .scout-chip.is-active {
-  background: rgba(59, 130, 246, 0.34);
-  border-color: rgba(147, 197, 253, 0.72);
+  background: rgba(var(--secondary-color-rgb-legacy), 0.28);
+  border-color: var(--secondary-color);
 }
 
 .scout-chip.focused {
@@ -266,25 +266,25 @@
 }
 
 .stream-route-arc-chip {
-  background: rgba(15, 23, 42, 0.65);
-  color: rgba(241, 245, 249, 0.88);
-  border-color: rgba(147, 197, 253, 0.45);
+  background: var(--card-bg);
+  color: var(--text-secondary);
+  border-color: var(--border-color);
 }
 
 .stream-route-arc-chip.is-active {
-  background: rgba(59, 130, 246, 0.3);
-  border-color: rgba(147, 197, 253, 0.85);
-  color: #f8fafc;
+  background: rgba(var(--secondary-color-rgb-legacy), 0.24);
+  border-color: var(--secondary-color);
+  color: var(--text-color);
 }
 
 .stream-route-chip.focused,
 .stream-route-chip.selected.focused,
 .stream-route-arc-chip.focused,
 .stream-route-arc-chip.is-active.focused {
-  background: #ffffff !important;
+  background: var(--focus-color, #ffffff) !important;
   color: #0b0f17 !important;
-  border: 3px solid #ffffff !important;
-  box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.42) !important;
+  border: 3px solid var(--secondary-color) !important;
+  box-shadow: 0 0 0 3px var(--focus-color, #ffffff) !important;
   transform: scale(1.05);
 }
 
