@@ -62,9 +62,171 @@ const GENRE_FALLBACK_PRESETS = new Map([
   ["musica", { title: "Música", movieGenre: "10402", tvGenre: "10402" }]
 ]);
 
+const THEME_FALLBACK_PRESETS = new Map([
+  ["cyberpunk", { title: "Cyberpunk", withKeywords: "12190" }],
+  ["time travel", { title: "Time Travel", withKeywords: "4379" }],
+  ["viagem no tempo", { title: "Viagem no Tempo", withKeywords: "4379" }],
+  ["space", { title: "Space", withKeywords: "9882" }],
+  ["espaco", { title: "Espaço", withKeywords: "9882" }],
+  ["superhero", { title: "Superhero", withKeywords: "9715" }],
+  ["super-heroi", { title: "Super-Herói", withKeywords: "9715" }],
+  ["super heroi", { title: "Super-Herói", withKeywords: "9715" }],
+  ["post-apocalyptic", { title: "Post-Apocalyptic", withKeywords: "4458" }],
+  ["pos-apocaliptico", { title: "Pós-Apocalíptico", withKeywords: "4458" }],
+  ["apocalypse", { title: "Apocalypse", withKeywords: "12339|4458" }],
+  ["apocalipse", { title: "Apocalipse", withKeywords: "12339|4458" }],
+  ["heist", { title: "Heist", withKeywords: "10051" }],
+  ["assalto", { title: "Assalto", withKeywords: "10051" }],
+  ["roubo", { title: "Roubo", withKeywords: "10051" }],
+  ["zombie", { title: "Zombie", withKeywords: "12377" }],
+  ["zombies", { title: "Zombies", withKeywords: "12377" }],
+  ["zumbi", { title: "Zumbi", withKeywords: "12377" }],
+  ["zumbis", { title: "Zumbis", withKeywords: "12377" }],
+  ["survival", { title: "Survival", withKeywords: "10349" }],
+  ["sobrevivencia", { title: "Sobrevivência", withKeywords: "10349" }],
+  ["dystopia", { title: "Dystopia", withKeywords: "4565" }],
+  ["distopia", { title: "Distopia", withKeywords: "4565" }],
+  ["spy", { title: "Spy", withKeywords: "470" }],
+  ["espionagem", { title: "Espionagem", withKeywords: "470" }],
+  ["vampire", { title: "Vampire", withKeywords: "3133" }],
+  ["vampiro", { title: "Vampiro", withKeywords: "3133" }],
+  ["vampiros", { title: "Vampiros", withKeywords: "3133" }],
+  ["noir", { title: "Noir", withKeywords: "207268|9717" }],
+  ["neo-noir", { title: "Neo-Noir", withKeywords: "207268" }],
+  ["revenge", { title: "Revenge", withKeywords: "9748" }],
+  ["vinganca", { title: "Vingança", withKeywords: "9748" }],
+  ["psychological", { title: "Psychological", withKeywords: "12565" }],
+  ["psicologico", { title: "Psicológico", withKeywords: "12565" }],
+  ["coming of age", { title: "Coming of Age", withKeywords: "10683" }],
+  ["true story", { title: "True Story", withKeywords: "9672" }],
+  ["baseado em fatos reais", { title: "Baseado em Fatos Reais", withKeywords: "9672" }],
+  ["martial arts", { title: "Martial Arts", withKeywords: "779" }],
+  ["artes marciais", { title: "Artes Marciais", withKeywords: "779" }],
+  ["monster", { title: "Monster", withKeywords: "1299" }],
+  ["monstro", { title: "Monstro", withKeywords: "1299" }],
+  ["monstros", { title: "Monstros", withKeywords: "1299" }],
+  ["alien", { title: "Alien", withKeywords: "9951" }],
+  ["aliens", { title: "Aliens", withKeywords: "9951" }],
+  ["alienigena", { title: "Alienígena", withKeywords: "9951" }],
+  ["supernatural", { title: "Supernatural", withKeywords: "6152" }],
+  ["sobrenatural", { title: "Sobrenatural", withKeywords: "6152" }],
+  ["magic", { title: "Magic", withKeywords: "2343" }],
+  ["magia", { title: "Magia", withKeywords: "2343" }],
+  ["medieval", { title: "Medieval", withKeywords: "1405|41172" }],
+  ["samurai", { title: "Samurai", withKeywords: "1462" }],
+  ["mafia", { title: "Mafia", withKeywords: "10391" }],
+  ["prison", { title: "Prison", withKeywords: "378" }],
+  ["prisao", { title: "Prisão", withKeywords: "378" }],
+  ["mind-bending", { title: "Mind-Bending", withKeywords: "4379|1566" }],
+  ["feel good", { title: "Feel Good", movieGenre: "35", tvGenre: "35", withKeywords: "179430" }],
+  ["dark", { title: "Dark", movieGenre: "53", tvGenre: "9648", withKeywords: "10714" }],
+  ["sombrio", { title: "Sombrio", movieGenre: "53", tvGenre: "9648", withKeywords: "10714" }],
+  ["sports", { title: "Sports", withKeywords: "6075" }],
+  ["esportes", { title: "Esportes", withKeywords: "6075" }],
+  ["disaster", { title: "Disaster", withKeywords: "10617|12339" }],
+  ["desastre", { title: "Desastre", withKeywords: "10617|12339" }],
+  ["conspiracy", { title: "Conspiracy", withKeywords: "10410" }],
+  ["conspiracao", { title: "Conspiração", withKeywords: "10410" }],
+  ["artificial intelligence", { title: "Artificial Intelligence", withKeywords: "310" }],
+  ["inteligencia artificial", { title: "Inteligência Artificial", withKeywords: "310" }],
+  ["ai", { title: "AI", withKeywords: "310" }],
+  ["robot", { title: "Robot", withKeywords: "14544" }],
+  ["robo", { title: "Robô", withKeywords: "14544" }],
+  ["robos", { title: "Robôs", withKeywords: "14544" }],
+  ["multiverse", { title: "Multiverse", withKeywords: "9826|209714" }],
+  ["multiverso", { title: "Multiverso", withKeywords: "9826|209714" }],
+  ["ghost", { title: "Ghost", withKeywords: "162846" }],
+  ["fantasma", { title: "Fantasma", withKeywords: "162846" }],
+  ["fantasmas", { title: "Fantasmas", withKeywords: "162846" }],
+  ["witch", { title: "Witch", withKeywords: "616" }],
+  ["bruxa", { title: "Bruxa", withKeywords: "616" }],
+  ["bruxas", { title: "Bruxas", withKeywords: "616" }],
+  ["dragon", { title: "Dragon", withKeywords: "12554" }],
+  ["dragao", { title: "Dragão", withKeywords: "12554" }],
+  ["dragoes", { title: "Dragões", withKeywords: "12554" }],
+  ["pirate", { title: "Pirate", withKeywords: "12988" }],
+  ["pirata", { title: "Pirata", withKeywords: "12988" }],
+  ["piratas", { title: "Piratas", withKeywords: "12988" }],
+  ["serial killer", { title: "Serial Killer", withKeywords: "10714" }],
+  ["christmas", { title: "Christmas", withKeywords: "207317" }],
+  ["natal", { title: "Natal", withKeywords: "207317" }],
+  ["halloween", { title: "Halloween", withKeywords: "3335" }],
+  ["slasher", { title: "Slasher", withKeywords: "12339|15127" }],
+  ["werewolf", { title: "Werewolf", withKeywords: "12564" }],
+  ["lobisomem", { title: "Lobisomem", withKeywords: "12564" }],
+  ["road trip", { title: "Road Trip", withKeywords: "7312" }],
+  ["high school", { title: "High School", withKeywords: "6270" }],
+  ["escola", { title: "Escola", withKeywords: "6270" }],
+  ["medical", { title: "Medical", withKeywords: "11612" }],
+  ["medico", { title: "Médico", withKeywords: "11612" }],
+  ["courtroom", { title: "Courtroom", withKeywords: "10909" }],
+  ["tribunal", { title: "Tribunal", withKeywords: "10909" }],
+  ["cyber", { title: "Cyber", withKeywords: "2157|12190" }],
+  ["hacker", { title: "Hacker", withKeywords: "2157" }],
+  ["biopic", { title: "Biopic", withKeywords: "5565" }],
+  ["biografia", { title: "Biografia", withKeywords: "5565" }],
+  ["musical", { title: "Musical", movieGenre: "10402", tvGenre: "10402" }],
+  ["lgbtq", { title: "LGBTQ+", withKeywords: "158718" }],
+  ["lgbtq+", { title: "LGBTQ+", withKeywords: "158718" }],
+  ["kids", { title: "Kids", movieGenre: "10751", tvGenre: "10762" }],
+  ["infantil", { title: "Infantil", movieGenre: "10751", tvGenre: "10762" }],
+  ["bollywood", { title: "Bollywood", withOriginalLanguage: "hi" }],
+  ["k-drama", { title: "K-Drama", withOriginalLanguage: "ko" }],
+  ["kdrama", { title: "K-Drama", withOriginalLanguage: "ko" }],
+  ["korean", { title: "Korean", withOriginalLanguage: "ko" }],
+  ["coreano", { title: "Coreano", withOriginalLanguage: "ko" }]
+]);
+
+function stripDiacritics(value = "") {
+  return String(value || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
+}
+
+function lookupPreset(map, key) {
+  return map.get(key) || map.get(stripDiacritics(key)) || null;
+}
+
+function buildDiscoverSourcesFromPreset(preset) {
+  const movieFilters = {};
+  const tvFilters = {};
+  if (preset.movieGenre) {
+    movieFilters.withGenres = preset.movieGenre;
+  }
+  if (preset.tvGenre) {
+    tvFilters.withGenres = preset.tvGenre;
+  }
+  if (preset.withKeywords) {
+    movieFilters.withKeywords = preset.withKeywords;
+    tvFilters.withKeywords = preset.withKeywords;
+  }
+  if (preset.withOriginalLanguage) {
+    movieFilters.withOriginalLanguage = preset.withOriginalLanguage;
+    tvFilters.withOriginalLanguage = preset.withOriginalLanguage;
+  }
+  return [
+    {
+      provider: "tmdb",
+      tmdbSourceType: "DISCOVER",
+      title: `${preset.title} Movies`,
+      mediaType: "MOVIE",
+      sortBy: "popularity.desc",
+      filters: movieFilters
+    },
+    {
+      provider: "tmdb",
+      tmdbSourceType: "DISCOVER",
+      title: `${preset.title} Series`,
+      mediaType: "TV",
+      sortBy: "popularity.desc",
+      filters: tvFilters
+    }
+  ];
+}
+
 export function buildFallbackStreamingSources(folder = {}) {
   const key = normalizePresetKey(folder.title || folder.name || "");
-  const preset = STREAMING_NETWORK_PRESETS.get(key);
+  const preset = lookupPreset(STREAMING_NETWORK_PRESETS, key);
   if (preset?.tmdbId) {
     return [
       {
@@ -87,34 +249,44 @@ export function buildFallbackStreamingSources(folder = {}) {
       }
     ];
   }
-  const genrePreset = GENRE_FALLBACK_PRESETS.get(key);
-  if (!genrePreset) {
+  const genrePreset = lookupPreset(GENRE_FALLBACK_PRESETS, key);
+  if (genrePreset) {
+    return buildDiscoverSourcesFromPreset(genrePreset);
+  }
+  const themePreset = lookupPreset(THEME_FALLBACK_PRESETS, key);
+  if (themePreset) {
+    return buildDiscoverSourcesFromPreset(themePreset);
+  }
+  return [];
+}
+
+export async function resolveFallbackFolderSources(folder = {}) {
+  const presetSources = buildFallbackStreamingSources(folder);
+  if (presetSources.length) {
+    return presetSources;
+  }
+  const title = firstNonEmpty(folder.title, folder.name);
+  const apiKey = getTmdbApiKey();
+  if (!title || !apiKey) {
     return [];
   }
-  const movieFilters = { withGenres: genrePreset.movieGenre };
-  const tvFilters = { withGenres: genrePreset.tvGenre };
-  if (genrePreset.withOriginalLanguage) {
-    movieFilters.withOriginalLanguage = genrePreset.withOriginalLanguage;
-    tvFilters.withOriginalLanguage = genrePreset.withOriginalLanguage;
-  }
-  return [
-    {
-      provider: "tmdb",
-      tmdbSourceType: "DISCOVER",
-      title: `${genrePreset.title} Movies`,
-      mediaType: "MOVIE",
-      sortBy: "popularity.desc",
-      filters: movieFilters
-    },
-    {
-      provider: "tmdb",
-      tmdbSourceType: "DISCOVER",
-      title: `${genrePreset.title} Series`,
-      mediaType: "TV",
-      sortBy: "popularity.desc",
-      filters: tvFilters
+  try {
+    const url = `https://api.themoviedb.org/3/search/keyword?api_key=${encodeURIComponent(apiKey)}&query=${encodeURIComponent(title)}`;
+    const { payload } = await fetchJson(url);
+    const keywordIds = (Array.isArray(payload?.results) ? payload.results : [])
+      .slice(0, 3)
+      .map((entry) => entry?.id)
+      .filter(Boolean);
+    if (!keywordIds.length) {
+      return [];
     }
-  ];
+    return buildDiscoverSourcesFromPreset({
+      title,
+      withKeywords: keywordIds.join("|")
+    });
+  } catch (_) {
+    return [];
+  }
 }
 
 export function groupNodesByOffsetTop(nodes = []) {

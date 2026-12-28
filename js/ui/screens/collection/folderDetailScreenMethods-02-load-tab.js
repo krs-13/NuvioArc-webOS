@@ -95,7 +95,14 @@ export function createFolderDetailScreenMethods02() {
         const allDone = sourceTabs.length > 0 && sourceTabs.every((entry) => !entry.loading);
         const allEmpty = sourceTabs.every((entry) => !Array.isArray(entry.items) || entry.items.length === 0);
         if (allDone && allEmpty) {
-          const fallbackSources = internals.buildFallbackStreamingSources(this.folder || {});
+          const resolveFallback =
+            typeof internals.resolveFallbackFolderSources === "function"
+              ? internals.resolveFallbackFolderSources
+              : internals.buildFallbackStreamingSources;
+          const fallbackSources = await resolveFallback(this.folder || {});
+          if (token !== this.folderLoadToken || Router.getCurrent() !== "folderDetail") {
+            return;
+          }
           if (fallbackSources.length) {
             this._usedFallbackSources = true;
             const fallbackTabs = fallbackSources.map((source, idx) => ({

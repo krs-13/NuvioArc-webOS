@@ -69,6 +69,7 @@ export function createFolderDetailScreenMethods01() {
         focusedItemType: String(focused?.dataset?.itemType || ""),
         focusedRowKey: String(focusedSection?.dataset?.rowKey || focused?.closest?.("[data-track-row-key]")?.dataset?.trackRowKey || ""),
         tabStates: { ...this.tabStates },
+        usedFallbackSources: Boolean(this._usedFallbackSources),
         tabs: Array.isArray(this.tabs)
           ? this.tabs.map((tab) => ({
               ...tab,
@@ -100,29 +101,51 @@ export function createFolderDetailScreenMethods01() {
         this.heroItem = { ...snapshot.heroItem };
       }
 
-      const restoredTabs = new Map(
-        (Array.isArray(snapshot.tabs) ? snapshot.tabs : []).filter((tab) => tab?.key).map((tab) => [String(tab.key), tab])
-      );
-      this.tabs = this.tabs.map((tab) => {
-        const restored = restoredTabs.get(String(tab.key || ""));
-        return restored
-          ? {
-              ...tab,
-              items: Array.isArray(restored.items) ? [...restored.items] : [],
-              visibleItemCount: Number(restored.visibleItemCount || 0),
-              hasMore: Boolean(restored.hasMore),
-              page: Math.max(1, Number(restored.page || 1)),
-              nextSkip: Number.isFinite(Number(restored.nextSkip))
-                ? Math.max(0, Math.trunc(Number(restored.nextSkip)))
-                : Math.max(0, (Math.max(1, Number(restored.page || 1)) - 1) * Number(restored.skipStep || tab.skipStep || 100)),
-              skipStep: Number(restored.skipStep || tab.skipStep || 100),
-              loading: false,
-              error: String(restored.error || ""),
-              restoreNeedsReload: Boolean(restored.restoreNeedsReload)
-            }
-          : tab;
-      });
+      if (Boolean(snapshot.usedFallbackSources) && Array.isArray(snapshot.tabs) && snapshot.tabs.length > 0) {
+        this._usedFallbackSources = true;
+        this.tabs = snapshot.tabs.map((tab) => ({
+          ...tab,
+          items: Array.isArray(tab.items) ? [...tab.items] : [],
+          visibleItemCount: Number(tab.visibleItemCount || 0),
+          hasMore: Boolean(tab.hasMore),
+          page: Math.max(1, Number(tab.page || 1)),
+          nextSkip: Number.isFinite(Number(tab.nextSkip))
+            ? Math.max(0, Math.trunc(Number(tab.nextSkip)))
+            : Math.max(0, (Math.max(1, Number(tab.page || 1)) - 1) * Number(tab.skipStep || 100)),
+          skipStep: Number(tab.skipStep || 100),
+          loading: false,
+          error: String(tab.error || ""),
+          restoreNeedsReload: Boolean(tab.restoreNeedsReload)
+        }));
+      } else {
+        const restoredTabs = new Map(
+          (Array.isArray(snapshot.tabs) ? snapshot.tabs : []).filter((tab) => tab?.key).map((tab) => [String(tab.key), tab])
+        );
+        this.tabs = this.tabs.map((tab) => {
+          const restored = restoredTabs.get(String(tab.key || ""));
+          return restored
+            ? {
+                ...tab,
+                items: Array.isArray(restored.items) ? [...restored.items] : [],
+                visibleItemCount: Number(restored.visibleItemCount || 0),
+                hasMore: Boolean(restored.hasMore),
+                page: Math.max(1, Number(restored.page || 1)),
+                nextSkip: Number.isFinite(Number(restored.nextSkip))
+                  ? Math.max(0, Math.trunc(Number(restored.nextSkip)))
+                  : Math.max(0, (Math.max(1, Number(restored.page || 1)) - 1) * Number(restored.skipStep || tab.skipStep || 100)),
+                skipStep: Number(restored.skipStep || tab.skipStep || 100),
+                loading: false,
+                error: String(restored.error || ""),
+                restoreNeedsReload: Boolean(restored.restoreNeedsReload)
+              }
+            : tab;
+        });
+      }
       this.sourceTabs = this.tabs.filter((tab) => !tab.isAllTab);
+      if (this.sourceTabs.length > 0 && this.sourceTabs.every((tab) => (!Array.isArray(tab.items) || tab.items.length === 0) && !tab.restoreNeedsReload)) {
+        this.tabs = this.tabs.map((tab) => (tab.isAllTab ? tab : { ...tab, restoreNeedsReload: true }));
+        this.sourceTabs = this.tabs.filter((tab) => !tab.isAllTab);
+      }
       this.selectedTabIndex = Math.min(this.selectedTabIndex, Math.max(0, this.tabs.length - 1));
       return true;
     },
@@ -226,10 +249,30 @@ export function createFolderDetailScreenMethods01() {
           return;
         }
         this.watchedTitleIds = buildWatchedTitleIdSet(watchedItems);
-        const folderSources =
-          Array.isArray(this.folder.sources) && this.folder.sources.length
-            ? this.folder.sources
-            : buildFallbackStreamingSources(this.folder);
+        const restoredSnapshot =
+          Boolean(navigationContext?.isBackNavigation) && navigationContext?.restoredState
+            ? navigationContext.restoredState
+            : null;
+        const hasRestoredFallbackTabs =
+          Boolean(restoredSnapshot?.usedFallbackSources) &&
+          Array.isArray(restoredSnapshot?.tabs) &&
+          restoredSnapshot.tabs.length > 0;
+        let folderSources = [];
+        if (Array.isArray(this.folder.sources) && this.folder.sources.length) {
+          folderSources = this.folder.sources;
+        } else if (!hasRestoredFallbackTabs) {
+          const resolveFallback =
+            typeof internals.resolveFallbackFolderSources === "function"
+              ? internals.resolveFallbackFolderSources
+              : buildFallbackStreamingSources;
+          folderSources = await resolveFallback(this.folder);
+          if (folderLoadToken !== this.folderLoadToken || Router.getCurrent() !== "folderDetail") {
+            return;
+          }
+          if (folderSources.length) {
+            this._usedFallbackSources = true;
+          }
+        }
         const sourceTabs = folderSources.map((source, index) => ({
           key: buildFolderSourceKey(source, index),
           label:

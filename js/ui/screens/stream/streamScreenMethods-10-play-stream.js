@@ -396,6 +396,15 @@ export function createStreamScreenMethods10() {
       }
       return false;
     },
+    shouldIgnoreDuplicateArcToggle(action) {
+      const now = Date.now();
+      const prev = this._lastArcToggle;
+      if (prev && prev.action === action && now - prev.at < 220) {
+        return true;
+      }
+      this._lastArcToggle = { action, at: now };
+      return false;
+    },
     onPointerActivate(target) {
       if (!target || !this.container?.contains(target)) {
         return false;
@@ -420,6 +429,9 @@ export function createStreamScreenMethods10() {
         return true;
       }
       if (action === "arcToggleAtmos") {
+        if (this.shouldIgnoreDuplicateArcToggle(action)) {
+          return true;
+        }
         internals.ArcStreamRulesStore.toggleAtmosFilter();
         this._filteredStreamsCache = null;
         this.renderedMarkup = null;
@@ -429,6 +441,9 @@ export function createStreamScreenMethods10() {
         return true;
       }
       if (action === "arcToggleLq") {
+        if (this.shouldIgnoreDuplicateArcToggle(action)) {
+          return true;
+        }
         internals.ArcStreamRulesStore.toggleLowQualityFilter();
         this._filteredStreamsCache = null;
         this.renderedMarkup = null;
@@ -673,6 +688,8 @@ export function createStreamScreenMethods10() {
       if (!current) {
         return;
       }
+      event?.preventDefault?.();
+      event?.stopPropagation?.();
       const action = String(current.dataset.action || "");
       if (action === "refreshStreams") {
         this.refreshStreams();
@@ -691,6 +708,9 @@ export function createStreamScreenMethods10() {
         return;
       }
       if (action === "arcToggleAtmos") {
+        if (this.shouldIgnoreDuplicateArcToggle(action)) {
+          return;
+        }
         internals.ArcStreamRulesStore.toggleAtmosFilter();
         this._filteredStreamsCache = null;
         this.renderedMarkup = null;
@@ -700,6 +720,9 @@ export function createStreamScreenMethods10() {
         return;
       }
       if (action === "arcToggleLq") {
+        if (this.shouldIgnoreDuplicateArcToggle(action)) {
+          return;
+        }
         internals.ArcStreamRulesStore.toggleLowQualityFilter();
         this._filteredStreamsCache = null;
         this.renderedMarkup = null;
