@@ -185,6 +185,7 @@ export function createHomeScreenMethods23() {
       const showScoutHomeRow = arcRules.showScoutHomeRow !== false;
       if (showScoutHomeRow && homeGateReleased && !this.scoutHomeRow && !this._scoutHomeRowLoading && typeof internals.getDailyScoutPicks === "function") {
         this._scoutHomeRowLoading = true;
+        const scoutLoadToken = this.loadToken;
         internals
           .getDailyScoutPicks()
           .then((res) => {
@@ -204,7 +205,13 @@ export function createHomeScreenMethods23() {
                 type: "movie",
                 result: { status: "success", data: { items: picked.items, hasMore: false } }
               };
-              if (this.container && !this.container.classList.contains("hidden")) {
+              const isHomeActive =
+                scoutLoadToken === this.loadToken &&
+                internals.Router?.getCurrent?.() === "home" &&
+                Boolean(this.container) &&
+                this.container.style?.display !== "none" &&
+                !this.container.classList?.contains?.("hidden");
+              if (isHomeActive) {
                 this.render();
               }
             }
