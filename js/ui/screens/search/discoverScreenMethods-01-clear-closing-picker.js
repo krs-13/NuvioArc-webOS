@@ -5,6 +5,7 @@ export function createDiscoverScreenMethods01() {
   const {
     Router,
     ScreenUtils,
+    Platform,
     addonRepository,
     watchedItemsRepository,
     watchedTitleStateRepository,
@@ -387,6 +388,9 @@ export function createDiscoverScreenMethods01() {
         })
         .join("");
     },
+    shouldWindowDiscoverItems() {
+      return Boolean(ScreenUtils.shouldSkipRouteEnter(this) || Platform?.isWebOS?.());
+    },
     renderDiscoverCards(selectedCatalog = null) {
       // Android's Landscape Poster Mode applies to Discover too, not only Home.
       // Tizen fast path: paged catalogs accumulate hundreds of items across
@@ -398,7 +402,7 @@ export function createDiscoverScreenMethods01() {
         ? Math.max(DISCOVER_ITEM_WINDOW_SIZE, currentRenderLimit)
         : DISCOVER_ITEM_WINDOW_SIZE;
       const renderItems =
-        allItems.length > DISCOVER_ITEM_WINDOW_SIZE && this.hasMore && ScreenUtils.shouldSkipRouteEnter(this)
+        allItems.length > DISCOVER_ITEM_WINDOW_SIZE && this.hasMore && this.shouldWindowDiscoverItems()
           ? allItems.slice(0, Math.min(allItems.length, renderLimit))
           : allItems;
       return renderItems.length
@@ -406,7 +410,7 @@ export function createDiscoverScreenMethods01() {
         : `<div class="seeall-empty">${escapeHtml(t("catalog_see_all_empty_title", {}, "No items available"))}</div>`;
     },
     maybeExpandRenderedItems(index) {
-      if (!this.hasMore || !ScreenUtils.shouldSkipRouteEnter(this)) {
+      if (!this.hasMore || !this.shouldWindowDiscoverItems()) {
         return false;
       }
       const allItems = Array.isArray(this.items) ? this.items : [];

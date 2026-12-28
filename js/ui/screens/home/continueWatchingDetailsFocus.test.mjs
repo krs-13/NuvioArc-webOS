@@ -128,3 +128,26 @@ test("openContinueWatchingSelection always enables manual stream selection", () 
   assert.equal(navigations[0].params.autoOpenContinueWatching, true);
   assert.equal(navigations[0].params.manualSelection, true);
 });
+
+test("openContinueWatchingSelection honors continueWatchingAlwaysPickStream = false", () => {
+  navigations.length = 0;
+  context.internals.ArcStreamRulesStore = {
+    snapshot: () => ({ continueWatchingAlwaysPickStream: false })
+  };
+  try {
+    assert.equal(
+      screen.openContinueWatchingSelection({
+        contentId: "tt5",
+        type: "movie",
+        title: "Movie 2",
+        positionMs: 5000,
+        durationMs: 120000
+      }),
+      true
+    );
+    assert.equal(navigations.length, 1);
+    assert.equal(navigations[0].params.manualSelection, false);
+  } finally {
+    delete context.internals.ArcStreamRulesStore;
+  }
+});

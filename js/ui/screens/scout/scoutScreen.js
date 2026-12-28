@@ -18,7 +18,11 @@ import {
   isPortugueseLocale,
   scoutLabel
 } from "../../../core/scout/scoutPresets.js";
-import { getDailyScoutPicks, queryScoutTitles } from "../../../core/scout/scoutEngine.js";
+import {
+  clearDailyScoutPicksCache,
+  getDailyScoutPicks,
+  queryScoutTitles
+} from "../../../core/scout/scoutEngine.js";
 
 const DPAD_REPEAT_THROTTLE_MS = 80;
 const BACKDROP_DEBOUNCE_MS = 180;
@@ -43,7 +47,45 @@ function usePt() {
 }
 
 export const ScoutScreen = {
-  async mount(params = {}) {
+  getRouteStateKey() {
+    return "scout";
+  },
+
+  captureRouteState() {
+    return {
+      filters: this.filters ? { ...this.filters } : { ...DEFAULT_SCOUT_FILTERS },
+      discoverItems: Array.isArray(this.discoverItems) ? [...this.discoverItems] : [],
+      dailyShelves: Array.isArray(this.dailyShelves) ? [...this.dailyShelves] : [],
+      focusedItem: this.focusedItem ? { ...this.focusedItem } : null,
+      focusRow: Number(this.focusRow || 0),
+      focusCol: Number(this.focusCol || 0),
+      scrollTop: Number(this._heroRefs?.content?.scrollTop || 0)
+    };
+  },
+
+  hydrateFromRouteState(restoredState = null) {
+    const snapshot = restoredState && typeof restoredState === "object" ? restoredState : null;
+    if (!snapshot) {
+      return false;
+    }
+    const discoverItems = Array.isArray(snapshot.discoverItems) ? snapshot.discoverItems : [];
+    const dailyShelves = Array.isArray(snapshot.dailyShelves) ? snapshot.dailyShelves : [];
+    if (!discoverItems.length && !dailyShelves.length) {
+      return false;
+    }
+    this.filters = snapshot.filters ? { ...DEFAULT_SCOUT_FILTERS, ...snapshot.filters } : { ...DEFAULT_SCOUT_FILTERS };
+    this.discoverItems = [...discoverItems];
+    this.dailyShelves = [...dailyShelves];
+    this.focusedItem = snapshot.focusedItem ? { ...snapshot.focusedItem } : null;
+    this.focusRow = Math.max(0, Number(snapshot.focusRow || 0));
+    this.focusCol = Math.max(0, Number(snapshot.focusCol || 0));
+    this._restoredScrollTop = Math.max(0, Number(snapshot.scrollTop || 0));
+    this.loading = false;
+    this.error = "";
+    return true;
+  },
+
+  async mount(params = {}, navigationContext = {}) {
     this.container = document.getElementById("scout");
     if (!this.container) {
       this.container = document.createElement("div");
@@ -60,6 +102,7 @@ export const ScoutScreen = {
     this.focusedItem = null;
     this.focusRow = 0; // 0 = filter bar, 1+ = item shelves
     this.focusCol = 0;
+    this._restoredScrollTop = null;
     this._focusRows = [];
     this._heroRefs = null;
     this._backdropTimer = null;
@@ -79,8 +122,19 @@ export const ScoutScreen = {
       });
     }
 
+    const restored =
+      Boolean(navigationContext?.isBackNavigation) &&
+      this.hydrateFromRouteState(navigationContext?.restoredState || null);
+
     ScreenUtils.show(this.container);
     this.render();
+    if (restored) {
+      if (this._heroRefs?.content && Number.isFinite(this._restoredScrollTop)) {
+        this._heroRefs.content.scrollTop = this._restoredScrollTop;
+      }
+      this._restoredScrollTop = null;
+      return;
+    }
     await this.loadData();
   },
 
@@ -167,6 +221,7 @@ export const ScoutScreen = {
       { key: "decade", label: scoutLabel(findPreset(SCOUT_DECADES, this.filters.decade), pt), list: SCOUT_DECADES },
       { key: "country", label: scoutLabel(findPreset(SCOUT_COUNTRIES, this.filters.country), pt), list: SCOUT_COUNTRIES },
       { key: "award", label: scoutLabel(findPreset(SCOUT_AWARDS, this.filters.award), pt), list: SCOUT_AWARDS },
+      { key: "refresh", label: pt ? "Atualizar" : "Refresh", list: null },
       { key: "reset", label: pt ? "Limpar" : "Reset", list: null }
     ];
   },
@@ -454,7 +509,10 @@ export const ScoutScreen = {
     }
     if (action === "cycleFilter") {
       const filterKey = String(node.dataset.filterKey || "");
-      if (filterKey === "reset") {
+      if (filterKey === "refresh") {
+        clearDailyScoutPicksCache();
+        void this.loadData({ forceDaily: true });
+      } else if (filterKey === "reset") {
         this.filters = { ...DEFAULT_SCOUT_FILTERS };
         void this.reloadDiscoverOnly();
       } else {

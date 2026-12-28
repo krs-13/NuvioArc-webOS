@@ -9,7 +9,15 @@ const source = (
   .replace(/^export /gm, "");
 
 function createStreamToggleHarness() {
-  let requireAtmos = false;
+  let rulesState = {
+    style: "HOME_CINEMA",
+    listSort: "BEST_MATCH",
+    speedLimitMbps: 100,
+    hideLowQualityGroups: true,
+    hideUpscales: true,
+    requireAtmos: false,
+    continueWatchingAlwaysPickStream: true
+  };
   let toggleCalls = 0;
   let renderCalls = 0;
   const button = {
@@ -18,19 +26,31 @@ function createStreamToggleHarness() {
       return selector === "[data-action]" ? button : null;
     }
   };
+  const resetButton = {
+    dataset: { action: "arcResetFilters" },
+    closest(selector) {
+      return selector === "[data-action]" ? resetButton : null;
+    }
+  };
   const container = {
-    contains: (node) => node === button,
+    contains: (node) => node === button || node === resetButton,
     querySelector: (selector) => (selector === ".focusable.focused" ? button : null)
   };
   const internals = {
     ArcStreamRulesStore: {
+      set(partial) {
+        rulesState = { ...rulesState, ...partial };
+        return rulesState;
+      },
       toggleAtmosFilter() {
         toggleCalls += 1;
-        requireAtmos = !requireAtmos;
-        return { requireAtmos };
+        rulesState = { ...rulesState, requireAtmos: !rulesState.requireAtmos };
+        return rulesState;
       },
       toggleLowQualityFilter() {
         toggleCalls += 1;
+        rulesState = { ...rulesState, hideLowQualityGroups: !rulesState.hideLowQualityGroups };
+        return rulesState;
       }
     },
     isBackEvent: () => false,
@@ -58,7 +78,9 @@ function createStreamToggleHarness() {
   return {
     screen,
     button,
-    getRequireAtmos: () => requireAtmos,
+    resetButton,
+    getRules: () => rulesState,
+    getRequireAtmos: () => rulesState.requireAtmos,
     getToggleCalls: () => toggleCalls,
     getRenderCalls: () => renderCalls
   };
@@ -94,5 +116,20 @@ test("Enter on arcToggleAtmos calls preventDefault/stopPropagation and ignores d
   screen.onPointerActivate(button);
   assert.equal(getRequireAtmos(), true);
   assert.equal(getToggleCalls(), 1);
+  assert.equal(getRenderCalls(), 1);
+});
+
+test("arcResetFilters clears stream overrides while keeping continueWatchingAlwaysPickStream", () => {
+  const { screen, resetButton, getRules, getRenderCalls } = createStreamToggleHarness();
+
+  screen.onPointerActivate(resetButton);
+  const rules = getRules();
+  assert.equal(rules.style, "CUSTOM");
+  assert.equal(rules.listSort, "SOURCE_ORDER");
+  assert.equal(rules.speedLimitMbps, 0);
+  assert.equal(rules.hideLowQualityGroups, false);
+  assert.equal(rules.hideUpscales, false);
+  assert.equal(rules.requireAtmos, false);
+  assert.equal(rules.continueWatchingAlwaysPickStream, true);
   assert.equal(getRenderCalls(), 1);
 });

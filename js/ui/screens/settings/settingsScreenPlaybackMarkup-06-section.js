@@ -130,6 +130,12 @@ export function renderPlaybackSectionMarkup(model) {
               subtitle: t("arc_require_atmos_sub", {}, "Show only streams with Dolby Atmos audio tracks."),
               checked: Boolean(arcRules.requireAtmos)
             })}
+            ${this.renderToggleRow({
+              focusKey: "playback:arc:cwPickStream",
+              title: t("arc_cw_pick_stream", {}, "Continue Watching: pick stream"),
+              subtitle: t("arc_cw_pick_stream_sub", {}, "Always open the stream picker when selecting Continue Watching items."),
+              checked: arcRules.continueWatchingAlwaysPickStream !== false
+            })}
             ${this.renderActionRow({
               focusKey: "playback:arc:refreshScout",
               title: t("arc_refresh_scout", {}, "Refresh Scout Recommendations"),

@@ -313,8 +313,12 @@ export function createDiscoverScreenMethods02() {
       }
       const selectedCatalog = this.getSelectedCatalog();
       const start = Math.max(0, Number(startIndex) || 0);
+      const shouldWindow =
+        typeof this.shouldWindowDiscoverItems === "function"
+          ? this.shouldWindowDiscoverItems()
+          : ScreenUtils.shouldSkipRouteEnter(this);
       const end =
-        this.hasMore && ScreenUtils.shouldSkipRouteEnter(this) && Number.isFinite(Number(this.renderedItemsLimit))
+        this.hasMore && shouldWindow && Number.isFinite(Number(this.renderedItemsLimit))
           ? Math.min(this.items.length, Math.max(start, Number(this.renderedItemsLimit)))
           : this.items.length;
       const slice = this.items.slice(start, end);

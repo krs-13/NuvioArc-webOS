@@ -380,6 +380,7 @@ export function createStreamScreenMethods05() {
         cache.shared === shared &&
         cache.arcKey === arcKey
       ) {
+        this._lastArcStats = cache.arcStats || this._lastArcStats;
         return cache.result;
       }
       const orderedStreams = sortStreamsByAddonOrder(this.streams, this.sourceChips);
@@ -388,6 +389,12 @@ export function createStreamScreenMethods05() {
         itemType: this.params?.itemType,
         runtimeSeconds: Number(this.params?.runtimeSeconds || 0) || 0
       });
+      const arcStats = {
+        total: filtered.length,
+        shown: arcApplied.streams.length,
+        hiddenCount: Number(arcApplied.hiddenCount || 0)
+      };
+      this._lastArcStats = arcStats;
       const result = shared ? [shared, ...arcApplied.streams] : arcApplied.streams;
       this._filteredStreamsCache = {
         streams: this.streams,
@@ -395,6 +402,7 @@ export function createStreamScreenMethods05() {
         filter,
         shared,
         arcKey,
+        arcStats,
         result
       };
       return result;

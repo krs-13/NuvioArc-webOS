@@ -1,6 +1,6 @@
 {
   "id": "space.nuvio.webos",
-  "version": "1.8.8",
+  "version": "1.8.9",
   "vendor": "Nuvio Media",
   "type": "web",
   "main": "index.html",

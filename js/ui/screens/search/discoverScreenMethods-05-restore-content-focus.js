@@ -3,6 +3,7 @@ import * as internals from "./discoverScreen.js";
 export function createDiscoverScreenMethods05() {
   const {
     ScreenUtils,
+    Platform,
     LayoutPreferences,
     renderContentFilterPicker,
     bindRootSidebarEvents,
@@ -385,6 +386,25 @@ export function createDiscoverScreenMethods05() {
       });
       if (hasMoreNearViewport) {
         this.scheduleDiscoverPosterHydration();
+      }
+      if (Platform?.isWebOS?.()) {
+        const loadedImages = Array.from(this.container?.querySelectorAll(".seeall-card-poster-image[src]") || []);
+        if (loadedImages.length > 48) {
+          const evictMargin = Math.max((viewport.height || 1080) * 2, 2200);
+          loadedImages.forEach((image) => {
+            if (!(image instanceof HTMLImageElement) || !image.isConnected) {
+              return;
+            }
+            const rect = image.getBoundingClientRect();
+            if (rect.bottom < viewport.top - evictMargin || rect.top > viewport.bottom + evictMargin) {
+              const currentSrc = image.getAttribute("src");
+              if (currentSrc) {
+                image.dataset.src = currentSrc;
+                image.removeAttribute("src");
+              }
+            }
+          });
+        }
       }
     }
   };

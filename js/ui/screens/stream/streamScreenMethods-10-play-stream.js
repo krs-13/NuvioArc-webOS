@@ -452,6 +452,25 @@ export function createStreamScreenMethods10() {
         this.requestRender({ delayMs: 0 });
         return true;
       }
+      if (action === "arcResetFilters") {
+        if (this.shouldIgnoreDuplicateArcToggle(action)) {
+          return true;
+        }
+        internals.ArcStreamRulesStore.set({
+          style: "CUSTOM",
+          listSort: "SOURCE_ORDER",
+          speedLimitMbps: 0,
+          hideLowQualityGroups: false,
+          hideUpscales: false,
+          requireAtmos: false
+        });
+        this._filteredStreamsCache = null;
+        this.renderedMarkup = null;
+        this.renderedStreamListStable = false;
+        this.streamFocusDomCache = null;
+        this.requestRender({ delayMs: 0 });
+        return true;
+      }
       if (action === "setFilter") {
         const addon = String(actionTarget.dataset.addon || "all");
         const { chips } = this.getFocusLists();
@@ -724,6 +743,25 @@ export function createStreamScreenMethods10() {
           return;
         }
         internals.ArcStreamRulesStore.toggleLowQualityFilter();
+        this._filteredStreamsCache = null;
+        this.renderedMarkup = null;
+        this.renderedStreamListStable = false;
+        this.streamFocusDomCache = null;
+        this.requestRender({ delayMs: 0 });
+        return;
+      }
+      if (action === "arcResetFilters") {
+        if (this.shouldIgnoreDuplicateArcToggle(action)) {
+          return;
+        }
+        internals.ArcStreamRulesStore.set({
+          style: "CUSTOM",
+          listSort: "SOURCE_ORDER",
+          speedLimitMbps: 0,
+          hideLowQualityGroups: false,
+          hideUpscales: false,
+          requireAtmos: false
+        });
         this._filteredStreamsCache = null;
         this.renderedMarkup = null;
         this.renderedStreamListStable = false;

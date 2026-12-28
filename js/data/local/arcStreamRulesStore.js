@@ -48,7 +48,8 @@ export const DEFAULT_ARC_STREAM_RULES = Object.freeze({
   hideLowQualityGroups: false,
   hideUpscales: false,
   boostTrustedGroups: true,
-  requireAtmos: false
+  requireAtmos: false,
+  continueWatchingAlwaysPickStream: true
 });
 
 function normalizeChoice(value, allowed, fallback) {
@@ -82,7 +83,8 @@ export function normalizeArcStreamRules(value = {}) {
     hideUpscales:
       typeof source.hideUpscales === "boolean" ? source.hideUpscales : styledDefaultHide,
     boostTrustedGroups: source.boostTrustedGroups !== false,
-    requireAtmos: Boolean(source.requireAtmos)
+    requireAtmos: Boolean(source.requireAtmos),
+    continueWatchingAlwaysPickStream: source.continueWatchingAlwaysPickStream !== false
   };
 }
 

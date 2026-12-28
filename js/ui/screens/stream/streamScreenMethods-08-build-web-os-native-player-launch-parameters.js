@@ -124,17 +124,37 @@ export function createStreamScreenMethods08() {
     },
     buildSourceChipMarkup() {
       const arcRules = internals.ArcStreamRulesStore.snapshot();
+      const stats = this._filteredStreamsCache?.arcStats || this._lastArcStats || null;
       const styleLabel = internals.ARC_STYLE_LABELS[arcRules.style] || arcRules.style;
       const sortLabel = internals.ARC_SORT_LABELS[arcRules.listSort] || arcRules.listSort;
       const speedLabel = arcRules.speedLimitMbps > 0 ? `≤${arcRules.speedLimitMbps}M` : "Speed: Off";
-      const atmosLabel = arcRules.requireAtmos ? "Atmos: On" : "Atmos";
-      const lqLabel = arcRules.hideLowQualityGroups ? "LQ: On" : "LQ: Off";
+      const atmosLabel = arcRules.requireAtmos
+        ? stats
+          ? `Atmos: On (${stats.shown})`
+          : "Atmos: On"
+        : "Atmos";
+      const lqLabel = arcRules.hideLowQualityGroups
+        ? stats && !arcRules.requireAtmos && stats.hiddenCount > 0
+          ? `LQ: On (-${stats.hiddenCount})`
+          : "LQ: On"
+        : "LQ: Off";
+      const hasArcFilterActive =
+        arcRules.style !== "CUSTOM" ||
+        arcRules.listSort !== "SOURCE_ORDER" ||
+        arcRules.speedLimitMbps > 0 ||
+        Boolean(arcRules.requireAtmos) ||
+        Boolean(arcRules.hideLowQualityGroups);
       const arcChips = [
         `<button class="stream-route-chip stream-route-arc-chip focusable${arcRules.style !== "CUSTOM" ? " is-active" : ""}" data-action="arcCycleStyle" aria-label="Viewing style">${escapeHtml(styleLabel)}</button>`,
         `<button class="stream-route-chip stream-route-arc-chip focusable${arcRules.listSort !== "SOURCE_ORDER" ? " is-active" : ""}" data-action="arcCycleSort" aria-label="Sort order">${escapeHtml(sortLabel)}</button>`,
         `<button class="stream-route-chip stream-route-arc-chip focusable${arcRules.speedLimitMbps > 0 ? " is-active" : ""}" data-action="arcCycleSpeed" aria-label="Internet speed limit">${escapeHtml(speedLabel)}</button>`,
         `<button class="stream-route-chip stream-route-arc-chip focusable${arcRules.requireAtmos ? " is-active" : ""}" data-action="arcToggleAtmos" aria-label="Filter Dolby Atmos audio">${escapeHtml(atmosLabel)}</button>`,
-        `<button class="stream-route-chip stream-route-arc-chip focusable${arcRules.hideLowQualityGroups ? " is-active" : ""}" data-action="arcToggleLq" aria-label="Filter low quality groups">${escapeHtml(lqLabel)}</button>`
+        `<button class="stream-route-chip stream-route-arc-chip focusable${arcRules.hideLowQualityGroups ? " is-active" : ""}" data-action="arcToggleLq" aria-label="Filter low quality groups">${escapeHtml(lqLabel)}</button>`,
+        ...(hasArcFilterActive
+          ? [
+              `<button class="stream-route-chip stream-route-arc-chip focusable" data-action="arcResetFilters" aria-label="Reset Arc filters">${escapeHtml(t("action_reset", {}, "Reset"))}</button>`
+            ]
+          : [])
       ];
       return [
         `<button class="stream-route-chip focusable" data-action="refreshStreams" aria-label="${escapeHtml(t("cd_refresh", {}, "Refresh"))}"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M17.65 6.35A7.95 7.95 0 0 0 12 4a8 8 0 1 0 7.93 9h-2.02A6 6 0 1 1 12 6c1.66 0 3.14.69 4.22 1.78L13 11h7V4z"/></svg></button>`,

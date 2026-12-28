@@ -87,6 +87,12 @@ export function registerPlaybackActionsPart01(model) {
   this.actionMap.set("playback:arc:requireAtmos", () => {
     ArcStreamRulesStore.toggleAtmosFilter();
   });
+  this.actionMap.set("playback:arc:cwPickStream", () => {
+    const current = ArcStreamRulesStore.snapshot();
+    ArcStreamRulesStore.set({
+      continueWatchingAlwaysPickStream: current.continueWatchingAlwaysPickStream === false
+    });
+  });
   this.actionMap.set("playback:arc:refreshScout", () => {
     clearDailyScoutPicksCache();
   });

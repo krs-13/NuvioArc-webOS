@@ -314,3 +314,56 @@ test("playback expanded state includes arc and preserves arc: true", async () =>
   const normalized = normalizeExpandedState("playback", { arc: true });
   assert.equal(normalized.arc, true);
 });
+
+test("Arc playback section renders the continue watching stream picker toggle", async () => {
+  const renderSection = await loadFunction(
+    "./settingsScreenPlaybackMarkup-06-section.js",
+    "renderPlaybackSectionMarkup",
+    {
+      internals: {
+        t: (key, params, fallback) => fallback || key,
+        SECTION_META: [{ id: "playback" }],
+        TorrentSettingsStore: { get: () => ({}) },
+        P2pCacheService: { supportsCacheControls: () => false },
+        Platform: { isWebOS: () => true },
+        TizenCapabilities: { isP2pUnsupported: () => false },
+        WebOsPlaybackBuffer: { isSupported: () => false },
+        DeviceLocalPlayerPreferences: {}
+      },
+      globals: {
+        renderPlaybackGroups: () => ({ stream: "", upNext: "", skip: "" }),
+        renderPlaybackInterfaceBody: () => "",
+        renderPlaybackAudioBody: () => "",
+        renderPlaybackSubtitleBody: () => "",
+        renderPlaybackP2pBody: () => "",
+        ArcStreamRulesStore: {
+          snapshot: () => ({
+            style: "CUSTOM",
+            listSort: "SOURCE_ORDER",
+            speedLimitMbps: 0,
+            continueWatchingAlwaysPickStream: true
+          })
+        },
+        ARC_SORT_LABELS: { SOURCE_ORDER: "Source Order" },
+        ARC_STYLE_LABELS: { CUSTOM: "Custom" }
+      }
+    }
+  );
+  const toggles = [];
+  renderSection.call(
+    {
+      expandedSections: { playback: { arc: true } },
+      renderToggleRow: (row) => {
+        toggles.push(row);
+        return "";
+      },
+      renderSectionHeader: () => "",
+      renderActionRow: () => "",
+      renderCollapsibleRow: () => ""
+    },
+    { player: {}, torrent: {} }
+  );
+  const cwToggle = toggles.find((row) => row.focusKey === "playback:arc:cwPickStream");
+  assert.ok(cwToggle);
+  assert.equal(cwToggle.checked, true);
+});

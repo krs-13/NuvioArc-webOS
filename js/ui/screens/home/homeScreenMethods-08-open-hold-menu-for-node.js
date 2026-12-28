@@ -177,7 +177,8 @@ export function createHomeScreenMethods08() {
       ) {
         return this.openContinueWatchingDetails(item);
       }
-      return this.openContinueWatchingFromItem(item, { manualSelection: true });
+      const alwaysPick = internals.ArcStreamRulesStore?.snapshot?.()?.continueWatchingAlwaysPickStream !== false;
+      return this.openContinueWatchingFromItem(item, { manualSelection: alwaysPick });
     },
     openContinueWatchingFromItem(item, options = {}) {
       const normalized = normalizeContinueWatchingItem(item);
@@ -199,9 +200,10 @@ export function createHomeScreenMethods08() {
         return true;
       }
 
+      const alwaysPick = internals.ArcStreamRulesStore?.snapshot?.()?.continueWatchingAlwaysPickStream !== false;
       const params = continueWatchingStreamParams(normalized, {
         ...options,
-        manualSelection: options.manualSelection !== false
+        manualSelection: typeof options.manualSelection === "boolean" ? options.manualSelection : alwaysPick
       });
       if (!params) {
         return false;
