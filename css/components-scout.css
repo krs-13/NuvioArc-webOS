@@ -16,7 +16,6 @@
   background-size: cover;
   background-position: center top;
   opacity: 0.42;
-  transition: background-image 0.25s ease;
   pointer-events: none;
 }
 
@@ -132,6 +131,7 @@
   line-height: 1.2;
   white-space: nowrap;
   cursor: pointer;
+  will-change: transform;
 }
 
 .scout-chip.is-active {
@@ -154,6 +154,7 @@
 .scout-shelf {
   display: block;
   margin: 0 0 40px;
+  contain: layout style paint;
 }
 
 .scout-shelf:last-child {
@@ -189,7 +190,9 @@
   background: rgba(17, 24, 39, 0.88);
   border: 3px solid transparent;
   box-sizing: border-box;
-  transition: transform 0.16s ease, border-color 0.16s ease;
+  contain: layout style paint;
+  will-change: transform;
+  transition: transform 0.14s ease, border-color 0.14s ease;
 }
 
 .scout-card img {

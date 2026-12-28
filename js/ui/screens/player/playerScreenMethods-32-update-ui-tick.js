@@ -278,11 +278,15 @@ export function createPlayerScreenMethods32() {
       return session;
     },
     updateSeekThumbnailPreview(positionSeconds, progress) {
+      if (this.seekPreviewSeconds == null && !this._seekThumbVisible) {
+        return;
+      }
       const box = this.container?.querySelector?.("#playerSeekThumbPreview");
       if (!box) return;
       if (this.seekPreviewSeconds == null) {
         box.hidden = true;
         box.classList.add("hidden");
+        this._seekThumbVisible = false;
         return;
       }
       const session = this.ensureSeekThumbnailSession();
@@ -290,6 +294,7 @@ export function createPlayerScreenMethods32() {
       if (!preview || !preview.url) {
         box.hidden = true;
         box.classList.add("hidden");
+        this._seekThumbVisible = false;
         return;
       }
       const frame = box.querySelector("#playerSeekThumbFrame");
@@ -317,6 +322,7 @@ export function createPlayerScreenMethods32() {
       box.style.left = `${pct.toFixed(2)}%`;
       box.hidden = false;
       box.classList.remove("hidden");
+      this._seekThumbVisible = true;
     },
     renderSeekOverlay() {
       this.renderProgressPosition();

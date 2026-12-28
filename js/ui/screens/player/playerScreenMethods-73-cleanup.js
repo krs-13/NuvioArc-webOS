@@ -17,6 +17,7 @@ export function createPlayerScreenMethods73() {
       this.seekThumbnailSession?.destroy?.();
       this.seekThumbnailSession = null;
       this.seekThumbnailSourceKey = "";
+      this._seekThumbVisible = false;
       this.stopTrackingBeforeTeardown();
       try {
         this.leavePartyPlayback();

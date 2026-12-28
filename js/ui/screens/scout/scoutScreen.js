@@ -18,6 +18,9 @@ import {
 } from "../../../core/scout/scoutPresets.js";
 import { getDailyScoutPicks, queryScoutTitles } from "../../../core/scout/scoutEngine.js";
 
+const DPAD_REPEAT_THROTTLE_MS = 80;
+const BACKDROP_DEBOUNCE_MS = 180;
+
 function cyclePreset(list, currentId) {
   const idx = list.findIndex((entry) => entry.id === currentId);
   if (idx < 0) return list[0].id;
@@ -50,7 +53,21 @@ export const ScoutScreen = {
     this.focusedItem = null;
     this.focusRow = 0; // 0 = filter bar, 1+ = item shelves
     this.focusCol = 0;
+    this._focusRows = [];
+    this._heroRefs = null;
+    this._backdropTimer = null;
+    this._lastBackdropUrl = "";
+    this._lastRepeatAt = 0;
     this.abortController = typeof AbortController === "function" ? new AbortController() : null;
+
+    if (!this.container.__scoutClickBound) {
+      this.container.__scoutClickBound = true;
+      this.container.addEventListener("click", (event) => {
+        const node = event.target?.closest?.("[data-scout-action]");
+        if (!node || !this.container?.contains(node)) return;
+        this.activateNode(node);
+      });
+    }
 
     ScreenUtils.show(this.container);
     this.render();
@@ -64,31 +81,51 @@ export const ScoutScreen = {
     this.error = "";
     this.render();
 
-    try {
-      const [discoverRes, dailyRes] = await Promise.all([
-        queryScoutTitles(this.filters, { signal }),
-        this.dailyShelves.length && !forceDaily
-          ? Promise.resolve({ shelves: this.dailyShelves })
-          : getDailyScoutPicks({ forceRefresh: forceDaily, signal })
-      ]);
+    const discoverTask = queryScoutTitles(this.filters, { signal })
+      .then((discoverRes) => {
+        if (signal?.aborted) return;
+        this.discoverItems = Array.isArray(discoverRes?.items) ? discoverRes.items : [];
+        if (discoverRes?.needsTmdbKey && !this.discoverItems.length && !this.dailyShelves.length) {
+          this.error = pt
+            ? "Configure uma chave da API TMDB nas Configurações para usar o Scout."
+            : "Configure a TMDB API key in Settings to use Scout.";
+        }
+        if (!this.focusedItem && this.discoverItems.length) {
+          this.focusedItem = this.discoverItems[0];
+        }
+        this.loading = false;
+        this.render();
+      })
+      .catch((err) => {
+        if (signal?.aborted) return;
+        this.error = String(
+          err?.message || (pt ? "Não foi possível carregar o Scout." : "Unable to load Scout recommendations.")
+        );
+        this.loading = false;
+        this.render();
+      });
 
-      this.discoverItems = Array.isArray(discoverRes?.items) ? discoverRes.items : [];
-      this.dailyShelves = Array.isArray(dailyRes?.shelves) ? dailyRes.shelves : [];
-      if (discoverRes?.needsTmdbKey && !this.discoverItems.length && !this.dailyShelves.length) {
-        this.error = pt
-          ? "Configure uma chave da API TMDB nas Configurações para usar o Scout."
-          : "Configure a TMDB API key in Settings to use Scout.";
-      }
-      this.focusedItem = this.discoverItems[0] || this.dailyShelves[0]?.items?.[0] || null;
-    } catch (err) {
-      if (signal?.aborted) return;
-      this.error = String(
-        err?.message || (pt ? "Não foi possível carregar o Scout." : "Unable to load Scout recommendations.")
-      );
-    } finally {
-      this.loading = false;
-      this.render();
-    }
+    const dailyTask = (
+      this.dailyShelves.length && !forceDaily
+        ? Promise.resolve({ shelves: this.dailyShelves })
+        : getDailyScoutPicks({ forceRefresh: forceDaily, signal })
+    )
+      .then((dailyRes) => {
+        if (signal?.aborted) return;
+        const nextShelves = Array.isArray(dailyRes?.shelves) ? dailyRes.shelves : [];
+        if (nextShelves.length) {
+          this.dailyShelves = nextShelves;
+          if (!this.focusedItem) {
+            this.focusedItem = nextShelves[0]?.items?.[0] || null;
+          }
+          this.render();
+        }
+      })
+      .catch(() => {
+        // Non-fatal: discover shelf remains usable.
+      });
+
+    await Promise.all([discoverTask, dailyTask]);
   },
 
   async reloadDiscoverOnly() {
@@ -97,13 +134,16 @@ export const ScoutScreen = {
     this.render();
     try {
       const res = await queryScoutTitles(this.filters, { signal });
+      if (signal?.aborted) return;
       this.discoverItems = Array.isArray(res?.items) ? res.items : [];
       this.focusedItem = this.discoverItems[0] || this.focusedItem;
     } catch (_) {
       // keep existing items on transient error
     } finally {
-      this.loading = false;
-      this.render();
+      if (!signal?.aborted) {
+        this.loading = false;
+        this.render();
+      }
     }
   },
 
@@ -147,10 +187,27 @@ export const ScoutScreen = {
     return shelves;
   },
 
+  buildMetaPillsMarkup(hero) {
+    return [
+      hero?.releaseInfo ? `<span class="scout-meta-pill">${escapeHtml(hero.releaseInfo)}</span>` : "",
+      hero?.imdbRating ? `<span class="scout-meta-pill is-rating">★ ${escapeHtml(hero.imdbRating)}</span>` : ""
+    ]
+      .filter(Boolean)
+      .join("");
+  },
+
   render() {
     if (!this.container) return;
     const pt = usePt();
     const shelves = this.getShelves();
+    const totalRows = 1 + shelves.length;
+    this.focusRow = Math.max(0, Math.min(totalRows - 1, this.focusRow));
+    const maxCol =
+      this.focusRow === 0
+        ? this.getFilterChips().length - 1
+        : Math.max(0, (shelves[this.focusRow - 1]?.items?.length || 1) - 1);
+    this.focusCol = Math.max(0, Math.min(maxCol, this.focusCol));
+
     const hero = this.focusedItem || shelves[0]?.items?.[0] || null;
     const chips = this.getFilterChips();
 
@@ -193,29 +250,22 @@ export const ScoutScreen = {
         ? `<div class="scout-status">${escapeHtml(pt ? "Preparando sugestões no Scout..." : "Curating picks with Scout...")}</div>`
         : `<div class="scout-status">${escapeHtml(this.error || (pt ? "Nenhum título encontrado. Tente relaxar um filtro." : "No matching titles found. Try relaxing a filter."))}</div>`;
 
-    const bgStyle = hero?.background
-      ? ` style="background-image:url('${escapeHtml(hero.background.replace(/'/g, "%27"))}')"`
-      : "";
-
-    const metaPills = [
-      hero?.releaseInfo ? `<span class="scout-meta-pill">${escapeHtml(hero.releaseInfo)}</span>` : "",
-      hero?.imdbRating ? `<span class="scout-meta-pill is-rating">★ ${escapeHtml(hero.imdbRating)}</span>` : ""
-    ]
-      .filter(Boolean)
-      .join("");
+    const bgUrl = hero?.background || "";
+    const bgStyle = bgUrl ? ` style="background-image:url('${escapeHtml(bgUrl.replace(/'/g, "%27"))}')"` : "";
+    this._lastBackdropUrl = bgUrl;
 
     this.container.innerHTML = `
       <div class="scout-shell">
-        <div class="scout-backdrop"${bgStyle}></div>
+        <div id="scoutBackdrop" class="scout-backdrop"${bgStyle}></div>
         <div class="scout-backdrop-scrim"></div>
         <div class="scout-content">
           <header class="scout-hero">
             <div class="scout-kicker">${escapeHtml(pt ? "SCOUT • CURADORIA PESSOAL" : "SCOUT • PERSONAL CURATOR")}</div>
             <div class="scout-title-row">
-              <h1 class="scout-title">${escapeHtml(hero?.name || "Scout")}</h1>
-              ${metaPills ? `<div class="scout-meta-pills">${metaPills}</div>` : ""}
+              <h1 id="scoutTitle" class="scout-title">${escapeHtml(hero?.name || "Scout")}</h1>
+              <div id="scoutMetaPills" class="scout-meta-pills">${this.buildMetaPillsMarkup(hero)}</div>
             </div>
-            ${hero?.overview ? `<p class="scout-overview">${escapeHtml(hero.overview)}</p>` : ""}
+            <p id="scoutOverview" class="scout-overview">${escapeHtml(hero?.overview || "")}</p>
             <div class="scout-filter-bar">${chipsMarkup}</div>
           </header>
           <main class="scout-shelves">${shelvesMarkup}</main>
@@ -223,17 +273,75 @@ export const ScoutScreen = {
       </div>
     `;
 
-    this.container.querySelectorAll("[data-scout-action]").forEach((node) => {
-      node.addEventListener("click", () => this.activateNode(node));
-    });
+    this._cacheDomRefs();
+    this._scrollFocusedIntoView();
+  },
 
-    const content = this.container.querySelector(".scout-content");
-    if (this.focusRow === 0 && content) {
-      content.scrollTop = 0;
-    } else {
-      const focusedNode = this.container.querySelector(".focusable.focused");
-      if (focusedNode?.scrollIntoView) {
-        focusedNode.scrollIntoView({ block: "nearest", inline: "center" });
+  _cacheDomRefs() {
+    if (!this.container) {
+      this._focusRows = [];
+      this._heroRefs = null;
+      return;
+    }
+    this._heroRefs = {
+      backdrop: this.container.querySelector("#scoutBackdrop"),
+      title: this.container.querySelector("#scoutTitle"),
+      metaPills: this.container.querySelector("#scoutMetaPills"),
+      overview: this.container.querySelector("#scoutOverview"),
+      content: this.container.querySelector(".scout-content")
+    };
+    const rows = [];
+    rows[0] = Array.from(this.container.querySelectorAll('.scout-chip[data-row="0"]'));
+    this.container.querySelectorAll(".scout-shelf-row").forEach((rowEl, idx) => {
+      rows[idx + 1] = Array.from(rowEl.querySelectorAll(".scout-card"));
+    });
+    this._focusRows = rows;
+  },
+
+  _scrollFocusedIntoView() {
+    const content = this._heroRefs?.content;
+    if (this.focusRow === 0) {
+      if (content) content.scrollTop = 0;
+      return;
+    }
+    const node = this._focusRows[this.focusRow]?.[this.focusCol];
+    if (node?.scrollIntoView) {
+      node.scrollIntoView({ block: "nearest", inline: "center" });
+    }
+  },
+
+  _scheduleBackdropUpdate(bgUrl) {
+    if (!bgUrl || bgUrl === this._lastBackdropUrl) return;
+    if (this._backdropTimer) {
+      clearTimeout(this._backdropTimer);
+    }
+    this._backdropTimer = setTimeout(() => {
+      this._backdropTimer = null;
+      const backdropEl = this._heroRefs?.backdrop;
+      if (!backdropEl) return;
+      const safe = String(bgUrl).replace(/'/g, "%27");
+      backdropEl.style.backgroundImage = `url('${safe}')`;
+      this._lastBackdropUrl = bgUrl;
+    }, BACKDROP_DEBOUNCE_MS);
+  },
+
+  updateFocus(prevRow, prevCol, shelves) {
+    const prevNode = this._focusRows[prevRow]?.[prevCol];
+    if (prevNode) prevNode.classList.remove("focused");
+    const nextNode = this._focusRows[this.focusRow]?.[this.focusCol];
+    if (nextNode) nextNode.classList.add("focused");
+
+    this._scrollFocusedIntoView();
+
+    if (this.focusRow > 0) {
+      const item = shelves[this.focusRow - 1]?.items?.[this.focusCol];
+      if (item) {
+        this.focusedItem = item;
+        const refs = this._heroRefs;
+        if (refs?.title) refs.title.textContent = item.name || "Scout";
+        if (refs?.metaPills) refs.metaPills.innerHTML = this.buildMetaPillsMarkup(item);
+        if (refs?.overview) refs.overview.textContent = item.overview || "";
+        this._scheduleBackdropUpdate(item.background || "");
       }
     }
   },
@@ -273,14 +381,24 @@ export const ScoutScreen = {
       return;
     }
     const code = Number(event?.keyCode || 0);
+    if (event?.repeat && (code === 37 || code === 38 || code === 39 || code === 40)) {
+      const now = Date.now();
+      if (now - this._lastRepeatAt < DPAD_REPEAT_THROTTLE_MS) {
+        event?.preventDefault?.();
+        return;
+      }
+      this._lastRepeatAt = now;
+    }
+
     const shelves = this.getShelves();
     const totalRows = 1 + shelves.length;
+    const prevRow = this.focusRow;
+    const prevCol = this.focusCol;
 
     if (code === 37) {
       event?.preventDefault?.();
       this.focusCol = Math.max(0, this.focusCol - 1);
-      this.syncFocusedItem(shelves);
-      this.render();
+      if (this.focusCol !== prevCol) this.updateFocus(prevRow, prevCol, shelves);
       return;
     }
     if (code === 39) {
@@ -290,8 +408,7 @@ export const ScoutScreen = {
           ? this.getFilterChips().length - 1
           : Math.max(0, (shelves[this.focusRow - 1]?.items?.length || 1) - 1);
       this.focusCol = Math.min(maxCol, this.focusCol + 1);
-      this.syncFocusedItem(shelves);
-      this.render();
+      if (this.focusCol !== prevCol) this.updateFocus(prevRow, prevCol, shelves);
       return;
     }
     if (code === 38) {
@@ -302,8 +419,9 @@ export const ScoutScreen = {
           ? this.getFilterChips().length - 1
           : Math.max(0, (shelves[this.focusRow - 1]?.items?.length || 1) - 1);
       this.focusCol = Math.min(this.focusCol, maxCol);
-      this.syncFocusedItem(shelves);
-      this.render();
+      if (this.focusRow !== prevRow || this.focusCol !== prevCol) {
+        this.updateFocus(prevRow, prevCol, shelves);
+      }
       return;
     }
     if (code === 40) {
@@ -314,29 +432,27 @@ export const ScoutScreen = {
           ? this.getFilterChips().length - 1
           : Math.max(0, (shelves[this.focusRow - 1]?.items?.length || 1) - 1);
       this.focusCol = Math.min(this.focusCol, maxCol);
-      this.syncFocusedItem(shelves);
-      this.render();
+      if (this.focusRow !== prevRow || this.focusCol !== prevCol) {
+        this.updateFocus(prevRow, prevCol, shelves);
+      }
       return;
     }
     if (code === 13) {
       event?.preventDefault?.();
-      const focusedNode = this.container?.querySelector(".focusable.focused");
+      const focusedNode = this._focusRows[this.focusRow]?.[this.focusCol];
       if (focusedNode) this.activateNode(focusedNode);
     }
   },
 
-  syncFocusedItem(shelves) {
-    if (this.focusRow > 0) {
-      const shelf = shelves[this.focusRow - 1];
-      if (shelf?.items?.[this.focusCol]) {
-        this.focusedItem = shelf.items[this.focusCol];
-      }
-    }
-  },
-
   cleanup() {
+    if (this._backdropTimer) {
+      clearTimeout(this._backdropTimer);
+      this._backdropTimer = null;
+    }
     this.abortController?.abort?.();
     this.abortController = null;
+    this._focusRows = [];
+    this._heroRefs = null;
     if (this.container) {
       ScreenUtils.hide(this.container);
     }

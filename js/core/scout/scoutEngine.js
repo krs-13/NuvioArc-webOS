@@ -22,7 +22,7 @@ import {
 
 const TMDB_BASE_URL = "https://api.themoviedb.org/3";
 const TMDB_POSTER_BASE = "https://image.tmdb.org/t/p/w342";
-const TMDB_BACKDROP_BASE = "https://image.tmdb.org/t/p/w1280";
+const TMDB_BACKDROP_BASE = "https://image.tmdb.org/t/p/w780";
 const DAILY_PICKS_KEY = "scout_daily_picks_v2";
 const DAILY_PICKS_TTL_MS = 24 * 60 * 60 * 1000;
 
@@ -414,7 +414,7 @@ function readProfileSeeds() {
   }
   return {
     profileId,
-    seeds: extractScoutHistorySeeds({ progressItems, watchedItems, savedItems, limit: 14 })
+    seeds: extractScoutHistorySeeds({ progressItems, watchedItems, savedItems, limit: 8 })
   };
 }
 
