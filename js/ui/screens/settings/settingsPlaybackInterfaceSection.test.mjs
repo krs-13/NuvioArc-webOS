@@ -292,3 +292,25 @@ test("webOS exposes the Buffer & Network group and shows the configured size", a
   assert.equal(actionRows[1].focusKey, "playback:connectionCount");
   assert.equal(actionRows[1].value, "4");
 });
+
+test("playback expanded state includes arc and preserves arc: true", async () => {
+  const source = (
+    await readFile(
+      new URL("./settingsScreenHelpers-10-create-default-expanded-state.js", import.meta.url),
+      "utf8"
+    )
+  )
+    .replace(/^import [\s\S]*?from\s+["'][^"']+["'];\r?\n/gm, "")
+    .replace(/^export /gm, "");
+  const { createDefaultExpandedState, normalizeExpandedState } = new Function(
+    "LocalStore",
+    "SETTINGS_UI_STATE_KEY",
+    `${source}\nreturn { createDefaultExpandedState, normalizeExpandedState };`
+  )({ get: () => null }, "settingsUiState");
+
+  const defaults = createDefaultExpandedState("playback");
+  assert.equal(Object.hasOwn(defaults, "arc"), true);
+  assert.equal(defaults.arc, false);
+  const normalized = normalizeExpandedState("playback", { arc: true });
+  assert.equal(normalized.arc, true);
+});

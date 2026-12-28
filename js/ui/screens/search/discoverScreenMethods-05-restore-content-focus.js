@@ -351,6 +351,9 @@ export function createDiscoverScreenMethods05() {
       }
       const viewport = scroller.getBoundingClientRect();
       const margin = DISCOVER_POSTER_PREFETCH_MARGIN_PX;
+      const MAX_HYDRATE_PER_TICK = 12;
+      let hydratedCount = 0;
+      let hasMoreNearViewport = false;
       this.container?.querySelectorAll(".seeall-card-poster-image[data-src]").forEach((image) => {
         if (!(image instanceof HTMLImageElement) || !image.isConnected) {
           return;
@@ -364,6 +367,10 @@ export function createDiscoverScreenMethods05() {
         if (!isNearViewport) {
           return;
         }
+        if (hydratedCount >= MAX_HYDRATE_PER_TICK) {
+          hasMoreNearViewport = true;
+          return;
+        }
         const src = String(image.dataset.src || "").trim();
         if (!src) {
           image.removeAttribute("data-src");
@@ -374,7 +381,11 @@ export function createDiscoverScreenMethods05() {
         image.loading = "eager";
         image.removeAttribute("data-src");
         image.src = src;
+        hydratedCount += 1;
       });
+      if (hasMoreNearViewport) {
+        this.scheduleDiscoverPosterHydration();
+      }
     }
   };
 }

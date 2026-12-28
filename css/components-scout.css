@@ -359,4 +359,14 @@
 /* Isolate Discover grid card repaints on webOS Chromium */
 .discover-card {
   contain: layout style paint;
+  content-visibility: auto;
+  contain-intrinsic-size: 248px 430px;
+}
+
+.discover-card.is-landscape {
+  contain-intrinsic-size: 372px 260px;
+}
+
+.discover-card .seeall-card-poster-wrap {
+  transition: none;
 }

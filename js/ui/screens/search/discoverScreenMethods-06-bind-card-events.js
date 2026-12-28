@@ -28,7 +28,6 @@ export function createDiscoverScreenMethods06() {
         node.addEventListener("focus", () => {
           this.lastFocusedKey = node.dataset.focusKey || this.lastFocusedKey;
           this.lastFocusedDiscoverItemId = String(node.dataset.itemId || this.lastFocusedDiscoverItemId || "");
-          this.savedScrollTop = this.container?.querySelector(".discover-main")?.scrollTop || 0;
           this.scheduleDiscoverPosterHydration();
         });
         node.addEventListener("mouseenter", () => {
@@ -48,14 +47,29 @@ export function createDiscoverScreenMethods06() {
         () => {
           this.savedScrollTop = Number(scroller.scrollTop || 0);
           this.scheduleDiscoverPosterHydration();
-          if (this.shouldAutoLoadMoreFromScroll(scroller)) {
-            if (this.maybeExpandRenderedItems(this.renderedItemsLimit - 1)) {
-              this.updateRenderedDiscoverResults();
+          if (this._discoverScrollCheckTimer) {
+            return;
+          }
+          this._discoverScrollCheckTimer = setTimeout(() => {
+            this._discoverScrollCheckTimer = null;
+            if (!scroller.isConnected) {
+              return;
             }
-          }
-          if (this.shouldAutoLoadMoreFromScroll(scroller)) {
-            this.loadNextPage({ preserveViewport: true, partialRender: true });
-          }
+            if (this.shouldAutoLoadMoreFromScroll(scroller)) {
+              const previousRenderedCount =
+                this.container?.querySelectorAll(".discover-grid .seeall-card.focusable")?.length || 0;
+              if (this.maybeExpandRenderedItems(this.renderedItemsLimit - 1)) {
+                if (previousRenderedCount > 0 && typeof this.appendRenderedDiscoverCards === "function") {
+                  this.appendRenderedDiscoverCards(previousRenderedCount);
+                } else {
+                  this.updateRenderedDiscoverResults();
+                }
+              }
+            }
+            if (this.shouldAutoLoadMoreFromScroll(scroller)) {
+              this.loadNextPage({ preserveViewport: true, partialRender: true });
+            }
+          }, 120);
         },
         { passive: true }
       );
@@ -209,7 +223,7 @@ export function createDiscoverScreenMethods06() {
       if (
         currentAction === "openDetail" &&
         (isLeftKey(event) || isRightKey(event) || (this.shouldUseImmediateFocusScroll() && requestedFastScrollDirection !== 0)) &&
-        !allowDpadRepeat(this, event, { horizontalMs: 80, verticalMs: 112 })
+        !allowDpadRepeat(this, event, { horizontalMs: 80, verticalMs: 95 })
       ) {
         return;
       }
@@ -337,6 +351,10 @@ export function createDiscoverScreenMethods06() {
       resetDpadRepeat(this);
       this.endDiscoverVerticalFastScroll({ land: false });
       this.cancelScheduledRender();
+      if (this._discoverScrollCheckTimer) {
+        clearTimeout(this._discoverScrollCheckTimer);
+        this._discoverScrollCheckTimer = null;
+      }
       if (this.discoverPosterHydrationTimer) {
         clearTimeout(this.discoverPosterHydrationTimer);
         this.discoverPosterHydrationTimer = null;

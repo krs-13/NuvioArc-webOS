@@ -27,7 +27,8 @@ export function createDefaultExpandedState(sectionId) {
       audio: false,
       subtitles: false,
       buffer: false,
-      p2p: false
+      p2p: false,
+      arc: false
     };
   }
 

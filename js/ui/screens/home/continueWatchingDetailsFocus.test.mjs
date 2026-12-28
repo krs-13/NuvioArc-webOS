@@ -14,6 +14,7 @@ const source = (
   .replace(/^export /gm, "");
 const navigations = [];
 const context = vm.createContext({
+  continueWatchingClickOpensDetails: () => false,
   internals: {
     Router: { navigate: (route, params) => navigations.push({ route, params }) },
     CloudLibraryPlaybackProgressStore: {},
@@ -25,9 +26,10 @@ const context = vm.createContext({
     isSeriesTypeForContinueWatching: () => true,
     normalizeContinueWatchingItem: (item) => item,
     isCloudContinueWatchingItem: () => false,
-    continueWatchingStreamParams: (item) => ({
+    continueWatchingStreamParams: (item, options = {}) => ({
       resumePositionMs: 0,
-      contentLanguage: item.originalLanguage || null
+      contentLanguage: item.originalLanguage || null,
+      manualSelection: Boolean(options.manualSelection)
     })
   }
 });
@@ -106,4 +108,23 @@ test("opening a Continue Watching stream carries the original language to Detail
   assert.equal(navigations[0].route, "detail");
   assert.equal(navigations[0].params.contentLanguage, "ko");
   assert.equal(navigations[0].params.autoOpenContinueWatching, true);
+  assert.equal(navigations[0].params.manualSelection, true);
+});
+
+test("openContinueWatchingSelection always enables manual stream selection", () => {
+  navigations.length = 0;
+  assert.equal(
+    screen.openContinueWatchingSelection({
+      contentId: "tt4",
+      type: "movie",
+      title: "Movie",
+      positionMs: 5000,
+      durationMs: 120000
+    }),
+    true
+  );
+  assert.equal(navigations.length, 1);
+  assert.equal(navigations[0].route, "detail");
+  assert.equal(navigations[0].params.autoOpenContinueWatching, true);
+  assert.equal(navigations[0].params.manualSelection, true);
 });

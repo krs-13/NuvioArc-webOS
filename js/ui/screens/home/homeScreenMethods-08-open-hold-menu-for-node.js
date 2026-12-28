@@ -177,7 +177,7 @@ export function createHomeScreenMethods08() {
       ) {
         return this.openContinueWatchingDetails(item);
       }
-      return this.openContinueWatchingFromItem(item);
+      return this.openContinueWatchingFromItem(item, { manualSelection: true });
     },
     openContinueWatchingFromItem(item, options = {}) {
       const normalized = normalizeContinueWatchingItem(item);
@@ -199,7 +199,10 @@ export function createHomeScreenMethods08() {
         return true;
       }
 
-      const params = continueWatchingStreamParams(normalized, options);
+      const params = continueWatchingStreamParams(normalized, {
+        ...options,
+        manualSelection: options.manualSelection !== false
+      });
       if (!params) {
         return false;
       }

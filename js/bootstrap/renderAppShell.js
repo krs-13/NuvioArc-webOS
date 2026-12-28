@@ -19,6 +19,7 @@ const APP_SHELL = `
     <div id="calendar" class="screen"></div>
     <div id="search" class="screen"></div>
     <div id="discover" class="screen"></div>
+    <div id="scout" class="screen scout-screen"></div>
     <div id="settings" class="screen"></div>
     <div id="debugConsole" class="screen"></div>
     <div id="trakt" class="screen"></div>

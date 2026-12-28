@@ -4,6 +4,7 @@ import { getTvRuntimePerformanceProfile } from "../../../platform/tvRuntimePerfo
 export function createDiscoverScreenMethods04() {
   const {
     MODERN_HOME_CONSTANTS,
+    Platform,
     focusWithoutAutoScroll,
     setLegacySidebarExpanded,
     groupNodesByOffsetTop,
@@ -15,7 +16,9 @@ export function createDiscoverScreenMethods04() {
     shouldUseImmediateFocusScroll() {
       const profile = getTvRuntimePerformanceProfile();
       return (
-        Boolean(profile.isPerformanceConstrained) || Boolean(globalThis?.document?.body?.classList?.contains("performance-constrained"))
+        Boolean(Platform?.isWebOS?.()) ||
+        Boolean(profile.isPerformanceConstrained) ||
+        Boolean(globalThis?.document?.body?.classList?.contains("performance-constrained"))
       );
     },
     restoreFocusedCard({ scrollMode = "center" } = {}) {
@@ -137,8 +140,13 @@ export function createDiscoverScreenMethods04() {
       if (shouldLoadMore) {
         this.loadNextPage({ preserveViewport: true, partialRender: true });
       }
+      const previousRenderedCount = this.container?.querySelectorAll(".discover-grid .seeall-card.focusable")?.length || 0;
       if (this.maybeExpandRenderedItems(target.dataset.itemIndex)) {
-        this.updateRenderedDiscoverResults();
+        if (previousRenderedCount > 0 && typeof this.appendRenderedDiscoverCards === "function") {
+          this.appendRenderedDiscoverCards(previousRenderedCount);
+        } else {
+          this.updateRenderedDiscoverResults();
+        }
       }
       if (!this.layoutPrefs?.modernSidebar) {
         setLegacySidebarExpanded(this.container, false);

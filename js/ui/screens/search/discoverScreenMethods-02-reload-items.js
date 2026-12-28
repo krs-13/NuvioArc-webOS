@@ -312,17 +312,43 @@ export function createDiscoverScreenMethods02() {
         return;
       }
       const selectedCatalog = this.getSelectedCatalog();
-      const slice = this.items.slice(Math.max(0, Number(startIndex) || 0));
+      const start = Math.max(0, Number(startIndex) || 0);
+      const end =
+        this.hasMore && ScreenUtils.shouldSkipRouteEnter(this) && Number.isFinite(Number(this.renderedItemsLimit))
+          ? Math.min(this.items.length, Math.max(start, Number(this.renderedItemsLimit)))
+          : this.items.length;
+      const slice = this.items.slice(start, end);
       if (!slice.length) {
         return;
       }
-      const html = this.renderDiscoverCardItems(slice, selectedCatalog, startIndex);
+      const previousCount = gridNode.querySelectorAll(".seeall-card.focusable").length;
+      const html = this.renderDiscoverCardItems(slice, selectedCatalog, start);
       gridNode.insertAdjacentHTML("beforeend", html);
       const loadingNode = this.container.querySelector("#discoverLoadingMount");
       if (loadingNode instanceof HTMLElement) {
         loadingNode.innerHTML = this.renderDiscoverLoadingMarkup();
       }
-      this.buildNavigationModel();
+      const existingRows = this.navModel?.rows;
+      const cols = Array.isArray(existingRows?.[0]) ? existingRows[0].length : 0;
+      if (cols > 0 && previousCount > 0) {
+        const allCards = Array.from(gridNode.querySelectorAll(".seeall-card.focusable"));
+        const newCards = allCards.slice(previousCount);
+        const rows = existingRows.map((row) => [...row]);
+        newCards.forEach((node, offset) => {
+          const index = previousCount + offset;
+          const rowIndex = Math.floor(index / cols);
+          const colIndex = index % cols;
+          node.dataset.navRow = String(rowIndex);
+          node.dataset.navCol = String(colIndex);
+          if (!rows[rowIndex]) {
+            rows[rowIndex] = [];
+          }
+          rows[rowIndex][colIndex] = node;
+        });
+        this.navModel = { rows };
+      } else {
+        this.buildNavigationModel();
+      }
       this.bindCardEvents();
       this.scheduleDiscoverPosterHydration();
     },

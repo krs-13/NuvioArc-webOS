@@ -2,6 +2,8 @@ import { Router } from "../../navigation/routerState.js";
 import { ScreenUtils } from "../../navigation/screen.js";
 import { Platform } from "../../../platform/index.js";
 import { I18n } from "../../../i18n/index.js";
+import { NuvioDialog } from "../../components/nuvioDialog.js";
+import { focusWithoutAutoScroll } from "../../components/sidebarNavigation.js";
 import { escapeHtml } from "../home/homeUtils.js";
 import {
   DEFAULT_SCOUT_FILTERS,
@@ -20,12 +22,17 @@ import { getDailyScoutPicks, queryScoutTitles } from "../../../core/scout/scoutE
 
 const DPAD_REPEAT_THROTTLE_MS = 80;
 const BACKDROP_DEBOUNCE_MS = 180;
+const ACTIVATE_DEBOUNCE_MS = 220;
 
-function cyclePreset(list, currentId) {
-  const idx = list.findIndex((entry) => entry.id === currentId);
-  if (idx < 0) return list[0].id;
-  return list[(idx + 1) % list.length].id;
-}
+const FILTER_DIALOG_TITLES = {
+  mediaType: { en: "Type", pt: "Tipo" },
+  mood: { en: "Mood", pt: "Humor" },
+  runtime: { en: "Length", pt: "Duração" },
+  couch: { en: "Watching with", pt: "Companhia" },
+  decade: { en: "Era", pt: "Década" },
+  country: { en: "Country", pt: "País" },
+  award: { en: "Awards", pt: "Prêmios" }
+};
 
 function usePt() {
   try {
@@ -42,7 +49,7 @@ export const ScoutScreen = {
       this.container = document.createElement("div");
       this.container.id = "scout";
       this.container.className = "screen scout-screen";
-      document.body.appendChild(this.container);
+      (document.getElementById("app") || document.body).appendChild(this.container);
     }
     this.params = params;
     this.filters = { ...DEFAULT_SCOUT_FILTERS };
@@ -58,11 +65,14 @@ export const ScoutScreen = {
     this._backdropTimer = null;
     this._lastBackdropUrl = "";
     this._lastRepeatAt = 0;
+    this._lastActivate = null;
+    this.filterDialog = null;
     this.abortController = typeof AbortController === "function" ? new AbortController() : null;
 
     if (!this.container.__scoutClickBound) {
       this.container.__scoutClickBound = true;
       this.container.addEventListener("click", (event) => {
+        if (Number(event?.detail || 0) === 0) return;
         const node = event.target?.closest?.("[data-scout-action]");
         if (!node || !this.container?.contains(node)) return;
         this.activateNode(node);
@@ -300,13 +310,29 @@ export const ScoutScreen = {
 
   _scrollFocusedIntoView() {
     const content = this._heroRefs?.content;
+    const node = this._focusRows[this.focusRow]?.[this.focusCol];
+    if (node && !this.filterDialog) {
+      focusWithoutAutoScroll(node);
+    }
     if (this.focusRow === 0) {
       if (content) content.scrollTop = 0;
       return;
     }
-    const node = this._focusRows[this.focusRow]?.[this.focusCol];
-    if (node?.scrollIntoView) {
-      node.scrollIntoView({ block: "nearest", inline: "center" });
+    if (!node) return;
+    const rowEl = node.closest?.(".scout-shelf-row");
+    if (rowEl && typeof node.offsetLeft === "number") {
+      const targetLeft = node.offsetLeft - Math.max(0, (rowEl.clientWidth - node.offsetWidth) / 2);
+      rowEl.scrollLeft = Math.max(0, targetLeft);
+    }
+    const shelfEl = node.closest?.(".scout-shelf");
+    if (content && shelfEl && typeof shelfEl.offsetTop === "number") {
+      const top = shelfEl.offsetTop;
+      const bottom = top + shelfEl.offsetHeight;
+      if (top < content.scrollTop + 40) {
+        content.scrollTop = Math.max(0, top - 40);
+      } else if (bottom > content.scrollTop + content.clientHeight - 40) {
+        content.scrollTop = Math.max(0, bottom - content.clientHeight + 40);
+      }
     }
   },
 
@@ -346,19 +372,94 @@ export const ScoutScreen = {
     }
   },
 
+  shouldIgnoreDuplicateActivate(key) {
+    const now = Date.now();
+    if (this._lastActivate && this._lastActivate.key === key && now - this._lastActivate.at < ACTIVATE_DEBOUNCE_MS) {
+      return true;
+    }
+    this._lastActivate = { key, at: now };
+    return false;
+  },
+
+  openFilterPicker(key) {
+    const chip = this.getFilterChips().find((entry) => entry.key === key);
+    if (!chip?.list?.length) {
+      return;
+    }
+    if (this.filterDialog) {
+      this.filterDialog.destroy?.();
+      this.filterDialog = null;
+    }
+    const pt = usePt();
+    const titleMeta = FILTER_DIALOG_TITLES[key];
+    const title = titleMeta ? (pt ? titleMeta.pt : titleMeta.en) : chip.label;
+    const currentValue = this.filters[key];
+    const initialFocusIndex = Math.max(
+      0,
+      chip.list.findIndex((entry) => entry.id === currentValue)
+    );
+
+    const closeDialog = () => {
+      const dialog = this.filterDialog;
+      this.filterDialog = null;
+      dialog?.destroy?.();
+      const target = this._focusRows[this.focusRow]?.[this.focusCol];
+      if (target) {
+        focusWithoutAutoScroll(target);
+      }
+    };
+
+    const dialog = new NuvioDialog({
+      title,
+      widthVw: 37.5,
+      initialFocusIndex,
+      suppressEnterUntilKeyUp: true,
+      buttons: chip.list.map((entry) => ({
+        label: `${entry.id === currentValue ? "✓ " : ""}${scoutLabel(entry, pt)}`,
+        key: String(entry.id),
+        onAction: () => {
+          const changed = this.filters[key] !== entry.id;
+          this.filters[key] = entry.id;
+          closeDialog();
+          if (changed) {
+            void this.reloadDiscoverOnly();
+          }
+        }
+      })),
+      onDismiss: () => {
+        closeDialog();
+      }
+    });
+    this.filterDialog = dialog;
+    dialog.mount(document.body);
+  },
+
+  onPointerActivate(target) {
+    if (!target || !this.container?.contains(target)) {
+      return false;
+    }
+    const node = target.closest?.("[data-scout-action]");
+    if (!node || !this.container.contains(node)) {
+      return false;
+    }
+    this.activateNode(node);
+    return true;
+  },
+
   activateNode(node) {
     const action = String(node?.dataset?.scoutAction || "");
+    const key = String(node?.dataset?.filterKey || node?.dataset?.itemId || action);
+    if (this.shouldIgnoreDuplicateActivate(`${action}:${key}`)) {
+      return;
+    }
     if (action === "cycleFilter") {
-      const key = String(node.dataset.filterKey || "");
-      if (key === "reset") {
+      const filterKey = String(node.dataset.filterKey || "");
+      if (filterKey === "reset") {
         this.filters = { ...DEFAULT_SCOUT_FILTERS };
+        void this.reloadDiscoverOnly();
       } else {
-        const chip = this.getFilterChips().find((c) => c.key === key);
-        if (chip?.list) {
-          this.filters[key] = cyclePreset(chip.list, this.filters[key]);
-        }
+        this.openFilterPicker(filterKey);
       }
-      void this.reloadDiscoverOnly();
       return;
     }
     if (action === "openItem") {
@@ -377,6 +478,12 @@ export const ScoutScreen = {
   onKeyDown(event) {
     if (Platform.isBackEvent?.(event)) {
       event?.preventDefault?.();
+      if (this.filterDialog) {
+        const dialog = this.filterDialog;
+        this.filterDialog = null;
+        dialog?.destroy?.();
+        return;
+      }
       Router.back();
       return;
     }
@@ -439,12 +546,17 @@ export const ScoutScreen = {
     }
     if (code === 13) {
       event?.preventDefault?.();
+      event?.stopPropagation?.();
       const focusedNode = this._focusRows[this.focusRow]?.[this.focusCol];
       if (focusedNode) this.activateNode(focusedNode);
     }
   },
 
   cleanup() {
+    if (this.filterDialog) {
+      this.filterDialog.destroy?.();
+      this.filterDialog = null;
+    }
     if (this._backdropTimer) {
       clearTimeout(this._backdropTimer);
       this._backdropTimer = null;
