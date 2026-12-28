@@ -127,12 +127,14 @@ export function createStreamScreenMethods08() {
       const styleLabel = internals.ARC_STYLE_LABELS[arcRules.style] || arcRules.style;
       const sortLabel = internals.ARC_SORT_LABELS[arcRules.listSort] || arcRules.listSort;
       const speedLabel = arcRules.speedLimitMbps > 0 ? `≤${arcRules.speedLimitMbps}M` : "Speed: Off";
+      const atmosLabel = arcRules.requireAtmos ? "Atmos: On" : "Atmos";
       const lqLabel = arcRules.hideLowQualityGroups ? "LQ: On" : "LQ: Off";
       const arcChips = [
-        `<button class="stream-route-chip stream-route-arc-chip focusable${arcRules.style !== "CUSTOM" ? " selected" : ""}" data-action="arcCycleStyle" aria-label="Viewing style">${escapeHtml(styleLabel)}</button>`,
-        `<button class="stream-route-chip stream-route-arc-chip focusable${arcRules.listSort !== "SOURCE_ORDER" ? " selected" : ""}" data-action="arcCycleSort" aria-label="Sort order">${escapeHtml(sortLabel)}</button>`,
-        `<button class="stream-route-chip stream-route-arc-chip focusable${arcRules.speedLimitMbps > 0 ? " selected" : ""}" data-action="arcCycleSpeed" aria-label="Internet speed limit">${escapeHtml(speedLabel)}</button>`,
-        `<button class="stream-route-chip stream-route-arc-chip focusable${arcRules.hideLowQualityGroups ? " selected" : ""}" data-action="arcToggleLq" aria-label="Filter low quality groups">${escapeHtml(lqLabel)}</button>`
+        `<button class="stream-route-chip stream-route-arc-chip focusable${arcRules.style !== "CUSTOM" ? " is-active" : ""}" data-action="arcCycleStyle" aria-label="Viewing style">${escapeHtml(styleLabel)}</button>`,
+        `<button class="stream-route-chip stream-route-arc-chip focusable${arcRules.listSort !== "SOURCE_ORDER" ? " is-active" : ""}" data-action="arcCycleSort" aria-label="Sort order">${escapeHtml(sortLabel)}</button>`,
+        `<button class="stream-route-chip stream-route-arc-chip focusable${arcRules.speedLimitMbps > 0 ? " is-active" : ""}" data-action="arcCycleSpeed" aria-label="Internet speed limit">${escapeHtml(speedLabel)}</button>`,
+        `<button class="stream-route-chip stream-route-arc-chip focusable${arcRules.requireAtmos ? " is-active" : ""}" data-action="arcToggleAtmos" aria-label="Filter Dolby Atmos audio">${escapeHtml(atmosLabel)}</button>`,
+        `<button class="stream-route-chip stream-route-arc-chip focusable${arcRules.hideLowQualityGroups ? " is-active" : ""}" data-action="arcToggleLq" aria-label="Filter low quality groups">${escapeHtml(lqLabel)}</button>`
       ];
       return [
         `<button class="stream-route-chip focusable" data-action="refreshStreams" aria-label="${escapeHtml(t("cd_refresh", {}, "Refresh"))}"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M17.65 6.35A7.95 7.95 0 0 0 12 4a8 8 0 1 0 7.93 9h-2.02A6 6 0 1 1 12 6c1.66 0 3.14.69 4.22 1.78L13 11h7V4z"/></svg></button>`,
@@ -258,7 +260,7 @@ export function createStreamScreenMethods08() {
               const cls =
                 reason.kind === "MAY_BUFFER"
                   ? " is-warn"
-                  : reason.kind === "TRUSTED_GROUP" || reason.kind === "FITS_SPEED"
+                  : reason.kind === "TRUSTED_GROUP" || reason.kind === "FITS_SPEED" || reason.kind === "ATMOS"
                     ? " is-good"
                     : " is-muted";
               return `<span class="stream-route-arc-reason${cls}">${escapeHtml(reason.label)}</span>`;

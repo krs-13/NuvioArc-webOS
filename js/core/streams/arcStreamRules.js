@@ -393,6 +393,7 @@ export function extractArcStreamTraits(stream = {}, context = {}) {
   const hdrDv = /\b(?:dolby[ ._-]?vision|dovi|dv)\b/i.test(text);
   const hdr10 = /\bhdr(?:10\+?)?\b/i.test(text);
   const losslessAudio = /\b(?:truehd|dts[ ._-]?hd|atmos|flac|pcm)\b/i.test(text);
+  const hasAtmos = /\b(?:dolby[ ._-]?atmos|atmos)\b/i.test(text);
   const efficientCodec = /\b(?:hevc|x265|h\.?265|av1)\b/i.test(text);
   const upscale = UPSCALE_REGEX.test(text);
   const compressedGroup = Boolean(groupLower && COMPRESSED_GROUPS.has(groupLower));
@@ -412,6 +413,7 @@ export function extractArcStreamTraits(stream = {}, context = {}) {
     hdrDv,
     hdr10,
     losslessAudio,
+    hasAtmos,
     efficientCodec,
     upscale,
     compressedGroup,
@@ -519,6 +521,9 @@ function buildReasons(traits, rules, speedCeilingMbps) {
   if (traits.trustedBoost > 0 && rules.boostTrustedGroups !== false) {
     reasons.push({ kind: "TRUSTED_GROUP", label: "Trusted" });
   }
+  if (traits.hasAtmos && rules?.requireAtmos) {
+    reasons.push({ kind: "ATMOS", label: "Atmos" });
+  }
   if (speedCeilingMbps > 0 && traits.estimatedMbps > 0) {
     if (traits.estimatedMbps > speedCeilingMbps) {
       reasons.push({
@@ -560,6 +565,7 @@ export function applyArcStreamRules(streams = [], rules = {}, context = {}) {
   const hideLowQualityGroups = Boolean(rules?.hideLowQualityGroups);
   const hideUpscales = Boolean(rules?.hideUpscales);
   const boostTrustedGroups = rules?.boostTrustedGroups !== false;
+  const requireAtmos = Boolean(rules?.requireAtmos);
   const minimumRemaining = Math.max(0, Number(rules?.minimumRemaining ?? DEFAULT_MIN_REMAINING));
 
   // Pure CUSTOM passthrough when no Arc overrides are active.
@@ -568,7 +574,8 @@ export function applyArcStreamRules(streams = [], rules = {}, context = {}) {
     listSort === "SOURCE_ORDER" &&
     speedCeilingMbps <= 0 &&
     !hideLowQualityGroups &&
-    !hideUpscales;
+    !hideUpscales &&
+    !requireAtmos;
 
   if (isNoop) {
     return {
@@ -608,19 +615,25 @@ export function applyArcStreamRules(streams = [], rules = {}, context = {}) {
   // Safeguard: never hide streams below minimumRemaining.
   let active = entries;
   let hiddenCount = 0;
+  if (requireAtmos) {
+    const atmosOnly = active.filter((entry) => entry.traits.hasAtmos);
+    hiddenCount += active.length - atmosOnly.length;
+    active = atmosOnly;
+  }
   if (hideLowQualityGroups || hideUpscales) {
-    const kept = entries.filter((entry) => !entry.isExcluded);
-    if (kept.length >= minimumRemaining || entries.length <= minimumRemaining) {
+    const kept = active.filter((entry) => !entry.isExcluded);
+    if (kept.length >= minimumRemaining || active.length <= minimumRemaining) {
       if (kept.length >= minimumRemaining) {
+        hiddenCount += active.length - kept.length;
         active = kept;
-        hiddenCount = entries.length - kept.length;
       }
     } else {
       // Keep non-excluded first, then pad with excluded in original order up to minimumRemaining.
-      const excluded = entries.filter((entry) => entry.isExcluded);
+      const excluded = active.filter((entry) => entry.isExcluded);
       const needed = Math.max(0, minimumRemaining - kept.length);
-      active = [...kept, ...excluded.slice(0, needed)];
-      hiddenCount = entries.length - active.length;
+      const padded = [...kept, ...excluded.slice(0, needed)];
+      hiddenCount += active.length - padded.length;
+      active = padded;
     }
   }
 

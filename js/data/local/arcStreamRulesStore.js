@@ -47,7 +47,8 @@ export const DEFAULT_ARC_STREAM_RULES = Object.freeze({
   stayWithinSpeed: true,
   hideLowQualityGroups: false,
   hideUpscales: false,
-  boostTrustedGroups: true
+  boostTrustedGroups: true,
+  requireAtmos: false
 });
 
 function normalizeChoice(value, allowed, fallback) {
@@ -80,7 +81,8 @@ export function normalizeArcStreamRules(value = {}) {
         : styledDefaultHide,
     hideUpscales:
       typeof source.hideUpscales === "boolean" ? source.hideUpscales : styledDefaultHide,
-    boostTrustedGroups: source.boostTrustedGroups !== false
+    boostTrustedGroups: source.boostTrustedGroups !== false,
+    requireAtmos: Boolean(source.requireAtmos)
   };
 }
 
@@ -154,5 +156,12 @@ export const ArcStreamRulesStore = {
     const nextVal = !current.hideLowQualityGroups;
     store.set({ ...current, hideLowQualityGroups: nextVal });
     return normalizeArcStreamRules({ ...current, hideLowQualityGroups: nextVal });
+  },
+
+  toggleAtmosFilter() {
+    const current = this.snapshot();
+    const nextVal = !current.requireAtmos;
+    store.set({ ...current, requireAtmos: nextVal });
+    return normalizeArcStreamRules({ ...current, requireAtmos: nextVal });
   }
 };

@@ -124,6 +124,12 @@ export function renderPlaybackSectionMarkup(model) {
               subtitle: t("arc_hide_upscales_sub", {}, "Avoid releases labelled as upscaled or AI-enhanced when alternatives exist."),
               checked: Boolean(arcRules.hideUpscales)
             })}
+            ${this.renderToggleRow({
+              focusKey: "playback:arc:requireAtmos",
+              title: t("arc_require_atmos", {}, "Dolby Atmos Only"),
+              subtitle: t("arc_require_atmos_sub", {}, "Show only streams with Dolby Atmos audio tracks."),
+              checked: Boolean(arcRules.requireAtmos)
+            })}
             ${this.renderActionRow({
               focusKey: "playback:arc:refreshScout",
               title: t("arc_refresh_scout", {}, "Refresh Scout Recommendations"),

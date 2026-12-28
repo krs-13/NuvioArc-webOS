@@ -84,6 +84,9 @@ export function registerPlaybackActionsPart01(model) {
     const current = ArcStreamRulesStore.snapshot();
     ArcStreamRulesStore.set({ hideUpscales: !current.hideUpscales });
   });
+  this.actionMap.set("playback:arc:requireAtmos", () => {
+    ArcStreamRulesStore.toggleAtmosFilter();
+  });
   this.actionMap.set("playback:arc:refreshScout", () => {
     clearDailyScoutPicksCache();
   });

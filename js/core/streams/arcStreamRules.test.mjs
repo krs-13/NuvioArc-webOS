@@ -103,3 +103,22 @@ test("extractArcStreamTraits detects upscale labels", () => {
   assert.equal(traits.upscale, true);
   assert.equal(traits.resolution, 2160);
 });
+
+test("requireAtmos keeps only Dolby Atmos streams and attaches ATMOS reason", () => {
+  const streams = [
+    { id: "dts", title: "Film.2024.2160p.BluRay.DTS-HD.MA.5.1-FLUX" },
+    { id: "atmos", title: "Film.2024.2160p.WEB-DL.DDP5.1.Atmos-NTb" },
+    { id: "truehd", title: "Film.2024.2160p.REMUX.TrueHD.Dolby.Atmos.7.1-FraMeSToR" }
+  ];
+  const result = applyArcStreamRules(streams, {
+    style: "CUSTOM",
+    listSort: "SOURCE_ORDER",
+    requireAtmos: true
+  });
+  assert.deepEqual(
+    result.streams.map((s) => s.id),
+    ["atmos", "truehd"]
+  );
+  assert.equal(result.hiddenCount, 1);
+  assert.ok(result.streams.every((s) => s.arcReasons.some((r) => r.kind === "ATMOS")));
+});

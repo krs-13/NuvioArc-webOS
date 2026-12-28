@@ -419,6 +419,12 @@ export function createStreamScreenMethods10() {
         this.openArcPickerDialog("speed");
         return true;
       }
+      if (action === "arcToggleAtmos") {
+        internals.ArcStreamRulesStore.toggleAtmosFilter();
+        this._filteredStreamsCache = null;
+        this.requestRender({ delayMs: 0 });
+        return true;
+      }
       if (action === "arcToggleLq") {
         internals.ArcStreamRulesStore.toggleLowQualityFilter();
         this._filteredStreamsCache = null;
@@ -676,6 +682,12 @@ export function createStreamScreenMethods10() {
       }
       if (action === "arcCycleSpeed") {
         this.openArcPickerDialog("speed");
+        return;
+      }
+      if (action === "arcToggleAtmos") {
+        internals.ArcStreamRulesStore.toggleAtmosFilter();
+        this._filteredStreamsCache = null;
+        this.requestRender({ delayMs: 0 });
         return;
       }
       if (action === "arcToggleLq") {
