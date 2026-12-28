@@ -144,3 +144,31 @@ test("Discover scrolls only the open picker when the focused option leaves its v
   assert.equal(menu.scrollTop, 0);
   assert.equal(container.scrollTop, 37);
 });
+
+test("updateGenreOptions auto-selects first real genre when genre extra is required", () => {
+  const ctx = {
+    catalogOptions: [
+      {
+        key: "k1",
+        extra: [{ name: "genre", isRequired: true, options: ["Action", "Comedy", "Drama"] }]
+      },
+      {
+        key: "k2",
+        extra: [{ name: "genre", isRequired: false, options: ["Action", "Comedy"] }]
+      }
+    ],
+    selectedCatalogKey: "k1",
+    selectedGenre: "Default",
+    genreOptions: []
+  };
+
+  DiscoverScreen.updateGenreOptions.call(ctx);
+  assert.deepEqual(ctx.genreOptions, ["Action", "Comedy", "Drama"]);
+  assert.equal(ctx.selectedGenre, "Action");
+
+  ctx.selectedCatalogKey = "k2";
+  ctx.selectedGenre = "Unknown";
+  DiscoverScreen.updateGenreOptions.call(ctx);
+  assert.deepEqual(ctx.genreOptions, ["Default", "Action", "Comedy"]);
+  assert.equal(ctx.selectedGenre, "Default");
+});

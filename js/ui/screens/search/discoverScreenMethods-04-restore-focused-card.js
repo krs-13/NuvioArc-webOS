@@ -103,12 +103,15 @@ export function createDiscoverScreenMethods04() {
     },
     focusNode(target) {
       if (!target) return false;
-      this.container?.querySelectorAll(".focusable.focused").forEach((node) => {
-        if (node !== target) {
-          node.classList.remove("focused");
-        }
-      });
+      const previous =
+        this._lastFocusedNode && this._lastFocusedNode.isConnected
+          ? this._lastFocusedNode
+          : this.container?.querySelector(".focusable.focused");
+      if (previous && previous !== target) {
+        previous.classList.remove("focused");
+      }
       target.classList.add("focused");
+      this._lastFocusedNode = target;
       this.focusZone = "content";
       this.lastFocusedAction = String(target.dataset.action || this.lastFocusedAction || "openDetail");
       this.lastFocusedKey = target.dataset.focusKey || this.lastFocusedKey;
@@ -132,7 +135,7 @@ export function createDiscoverScreenMethods04() {
         this.savedScrollTop = nextScrollTop;
       }
       if (shouldLoadMore) {
-        this.loadNextPage({ preserveViewport: true });
+        this.loadNextPage({ preserveViewport: true, partialRender: true });
       }
       if (this.maybeExpandRenderedItems(target.dataset.itemIndex)) {
         this.updateRenderedDiscoverResults();

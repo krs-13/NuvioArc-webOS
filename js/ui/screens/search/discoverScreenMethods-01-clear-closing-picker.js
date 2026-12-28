@@ -304,9 +304,17 @@ export function createDiscoverScreenMethods01() {
             .toLowerCase() === "genre"
       );
       const genres = Array.isArray(genreExtra?.options) ? genreExtra.options.filter(Boolean) : [];
-      this.genreOptions = ["Default", ...genres];
-      if (!this.genreOptions.includes(this.selectedGenre)) {
-        this.selectedGenre = "Default";
+      const genreRequired = Boolean(genreExtra?.isRequired);
+      if (genreRequired && genres.length > 0) {
+        this.genreOptions = [...genres];
+        if (!this.genreOptions.includes(this.selectedGenre)) {
+          this.selectedGenre = genres[0];
+        }
+      } else {
+        this.genreOptions = ["Default", ...genres];
+        if (!this.genreOptions.includes(this.selectedGenre)) {
+          this.selectedGenre = "Default";
+        }
       }
     },
     getSelectedCatalog() {
@@ -317,44 +325,28 @@ export function createDiscoverScreenMethods01() {
         ? `${selectedCatalog.addonName || "Addon"} • ${formatAddonTypeLabel(selectedCatalog.type)}`
         : "Choose a catalog to start browsing";
     },
-    renderDiscoverCards(selectedCatalog = null) {
-      // Android's Landscape Poster Mode applies to Discover too, not only Home.
+    renderDiscoverCardItems(itemsSlice = [], selectedCatalog = null, startIndex = 0) {
       const forceLandscape = Boolean(this.layoutPrefs?.modernLandscapePostersEnabled);
-      // Tizen fast path: paged catalogs accumulate hundreds of items across
-      // loads. Render bounded windows and expand as focus or scrolling nears
-      // the current end. Finite sets render fully.
-      const allItems = Array.isArray(this.items) ? this.items : [];
-      const currentRenderLimit = Number(this.renderedItemsLimit);
-      const renderLimit = Number.isFinite(currentRenderLimit)
-        ? Math.max(DISCOVER_ITEM_WINDOW_SIZE, currentRenderLimit)
-        : DISCOVER_ITEM_WINDOW_SIZE;
-      const renderItems =
-        allItems.length > DISCOVER_ITEM_WINDOW_SIZE && this.hasMore && ScreenUtils.shouldSkipRouteEnter(this)
-          ? allItems.slice(0, Math.min(allItems.length, renderLimit))
-          : allItems;
-      return renderItems.length
-        ? renderItems
-            .map((item) => {
-              const isLandscape =
-                forceLandscape ||
-                String(item.posterShape || "")
-                  .trim()
-                  .toLowerCase() === "landscape";
-              return {
-                isLandscape,
-                item: customPosterForItem(item, "search", isLandscape ? "landscape" : "poster")
-              };
-            })
-            .map(({ item, isLandscape }, index) => {
-              // Android uses the backdrop family when Landscape Poster Mode
-              // forces a portrait item wide, and the addon's own poster when
-              // only that item declares itself landscape.
-              const cardImage = isLandscape
-                ? forceLandscape
-                  ? item.landscapePoster || item.background || item.backdrop || item.poster
-                  : item.poster || item.landscapePoster || item.background || item.backdrop
-                : item.poster;
-              return `
+      return itemsSlice
+        .map((item) => {
+          const isLandscape =
+            forceLandscape ||
+            String(item.posterShape || "")
+              .trim()
+              .toLowerCase() === "landscape";
+          return {
+            isLandscape,
+            item: customPosterForItem(item, "search", isLandscape ? "landscape" : "poster")
+          };
+        })
+        .map(({ item, isLandscape }, localIndex) => {
+          const index = startIndex + localIndex;
+          const cardImage = isLandscape
+            ? forceLandscape
+              ? item.landscapePoster || item.background || item.backdrop || item.poster
+              : item.poster || item.landscapePoster || item.background || item.backdrop
+            : item.poster;
+          return `
                   <article class="discover-card seeall-card focusable${isLandscape ? " is-landscape" : ""}"
                             data-action="openDetail"
                             data-item-id="${escapeHtml(item.id || "")}"
@@ -392,8 +384,25 @@ export function createDiscoverScreenMethods01() {
                      }
                    </article>
                  `;
-            })
-            .join("")
+        })
+        .join("");
+    },
+    renderDiscoverCards(selectedCatalog = null) {
+      // Android's Landscape Poster Mode applies to Discover too, not only Home.
+      // Tizen fast path: paged catalogs accumulate hundreds of items across
+      // loads. Render bounded windows and expand as focus or scrolling nears
+      // the current end. Finite sets render fully.
+      const allItems = Array.isArray(this.items) ? this.items : [];
+      const currentRenderLimit = Number(this.renderedItemsLimit);
+      const renderLimit = Number.isFinite(currentRenderLimit)
+        ? Math.max(DISCOVER_ITEM_WINDOW_SIZE, currentRenderLimit)
+        : DISCOVER_ITEM_WINDOW_SIZE;
+      const renderItems =
+        allItems.length > DISCOVER_ITEM_WINDOW_SIZE && this.hasMore && ScreenUtils.shouldSkipRouteEnter(this)
+          ? allItems.slice(0, Math.min(allItems.length, renderLimit))
+          : allItems;
+      return renderItems.length
+        ? this.renderDiscoverCardItems(renderItems, selectedCatalog, 0)
         : `<div class="seeall-empty">${escapeHtml(t("catalog_see_all_empty_title", {}, "No items available"))}</div>`;
     },
     maybeExpandRenderedItems(index) {

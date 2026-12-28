@@ -82,7 +82,7 @@ export function createDiscoverScreenMethods02() {
       }
 
       const skip = Math.max(0, Number(this.nextSkip || 0));
-      const result = await catalogRepository.getCatalog({
+      let result = await catalogRepository.getCatalog({
         addonBaseUrl: selectedCatalog.addonBaseUrl,
         addonId: selectedCatalog.addonId,
         addonName: selectedCatalog.addonName,
@@ -96,6 +96,34 @@ export function createDiscoverScreenMethods02() {
       });
 
       if (token !== this.loadToken || requestToken !== this.discoverRequestToken) return;
+
+      const initialItems = Array.isArray(result?.data?.items) ? result.data.items : [];
+      if (
+        skip === 0 &&
+        result.status === "success" &&
+        initialItems.length === 0 &&
+        (!this.selectedGenre || this.selectedGenre === "Default")
+      ) {
+        const fallbackGenre = (this.genreOptions || []).find((g) => g && g !== "Default");
+        if (fallbackGenre) {
+          this.selectedGenre = fallbackGenre;
+          this.syncRenderedFilterValues();
+          result = await catalogRepository.getCatalog({
+            addonBaseUrl: selectedCatalog.addonBaseUrl,
+            addonId: selectedCatalog.addonId,
+            addonName: selectedCatalog.addonName,
+            catalogId: selectedCatalog.catalogId,
+            catalogName: selectedCatalog.catalogName,
+            type: selectedCatalog.type,
+            skip: 0,
+            skipStep: selectedCatalog.skipStep,
+            extraArgs: { genre: fallbackGenre },
+            supportsSkip: selectedCatalog.supportsSkip !== false
+          });
+          if (token !== this.loadToken || requestToken !== this.discoverRequestToken) return;
+        }
+      }
+
       if (result.status !== "success") {
         this.loading = false;
         this.hasMore = false;
@@ -110,6 +138,7 @@ export function createDiscoverScreenMethods02() {
       }
 
       const incoming = Array.isArray(result?.data?.items) ? result.data.items : [];
+      const previousItemCount = replaceExistingItems ? 0 : this.items.length;
       let addedCount = 0;
       if (replaceExistingItems) {
         this.items = [];
@@ -141,12 +170,20 @@ export function createDiscoverScreenMethods02() {
       this.pendingRestoreFocus = Boolean(restoreFocusToGrid);
       this.preserveViewportOnNextRender = Boolean(preserveViewport && addedCount > 0);
       this.suppressInitialLoadingRenders = false;
+      const previousWatchedSize = this.watchedTitleIds?.size || 0;
       void this.refreshWatchedTitleIds(this.items).then(() => {
-        if (token === this.loadToken && Router.getCurrent() === "discover") {
+        const nextWatchedSize = this.watchedTitleIds?.size || 0;
+        if (
+          nextWatchedSize !== previousWatchedSize &&
+          token === this.loadToken &&
+          Router.getCurrent() === "discover"
+        ) {
           this.requestRender();
         }
       });
-      if (partialRender) {
+      if (partialRender && preserveViewport && !replaceExistingItems && addedCount > 0 && previousItemCount > 0) {
+        this.appendRenderedDiscoverCards(previousItemCount);
+      } else if (partialRender) {
         this.updateRenderedDiscoverResults();
       } else {
         this.requestRender();
@@ -267,6 +304,27 @@ export function createDiscoverScreenMethods02() {
         target.classList.add("focused");
         focusWithoutAutoScroll(target);
       }
+    },
+    appendRenderedDiscoverCards(startIndex = 0) {
+      const gridNode = this.container?.querySelector("#discoverGridMount");
+      if (!(gridNode instanceof HTMLElement)) {
+        this.updateRenderedDiscoverResults();
+        return;
+      }
+      const selectedCatalog = this.getSelectedCatalog();
+      const slice = this.items.slice(Math.max(0, Number(startIndex) || 0));
+      if (!slice.length) {
+        return;
+      }
+      const html = this.renderDiscoverCardItems(slice, selectedCatalog, startIndex);
+      gridNode.insertAdjacentHTML("beforeend", html);
+      const loadingNode = this.container.querySelector("#discoverLoadingMount");
+      if (loadingNode instanceof HTMLElement) {
+        loadingNode.innerHTML = this.renderDiscoverLoadingMarkup();
+      }
+      this.buildNavigationModel();
+      this.bindCardEvents();
+      this.scheduleDiscoverPosterHydration();
     },
     updateRenderedDiscoverResults() {
       if (!this.container || !this.container.querySelector(".discover-shell")) {

@@ -54,7 +54,7 @@ export function createDiscoverScreenMethods06() {
             }
           }
           if (this.shouldAutoLoadMoreFromScroll(scroller)) {
-            this.loadNextPage({ preserveViewport: true });
+            this.loadNextPage({ preserveViewport: true, partialRender: true });
           }
         },
         { passive: true }
@@ -337,10 +337,15 @@ export function createDiscoverScreenMethods06() {
       resetDpadRepeat(this);
       this.endDiscoverVerticalFastScroll({ land: false });
       this.cancelScheduledRender();
+      if (this.discoverPosterHydrationTimer) {
+        clearTimeout(this.discoverPosterHydrationTimer);
+        this.discoverPosterHydrationTimer = null;
+      }
       if (this.discoverPosterHydrationRaf) {
         cancelAnimationFrame(this.discoverPosterHydrationRaf);
         this.discoverPosterHydrationRaf = 0;
       }
+      this._lastFocusedNode = null;
       this.clearClosingPicker();
       this.lastRenderedOpenPicker = null;
       this.cancelPendingPosterHold();

@@ -326,17 +326,23 @@ export function createDiscoverScreenMethods05() {
       });
     },
     scheduleDiscoverPosterHydration() {
-      if (!this.container || this.discoverPosterHydrationRaf) {
+      if (!this.container || this.discoverPosterHydrationRaf || this.discoverPosterHydrationTimer) {
         return;
       }
       if (typeof requestAnimationFrame !== "function") {
         this.hydrateDiscoverPosterImages();
         return;
       }
-      this.discoverPosterHydrationRaf = requestAnimationFrame(() => {
-        this.discoverPosterHydrationRaf = 0;
-        this.hydrateDiscoverPosterImages();
-      });
+      this.discoverPosterHydrationTimer = setTimeout(() => {
+        this.discoverPosterHydrationTimer = null;
+        if (!this.container || this.discoverPosterHydrationRaf) {
+          return;
+        }
+        this.discoverPosterHydrationRaf = requestAnimationFrame(() => {
+          this.discoverPosterHydrationRaf = 0;
+          this.hydrateDiscoverPosterImages();
+        });
+      }, 80);
     },
     hydrateDiscoverPosterImages() {
       const scroller = this.getContentScroller();

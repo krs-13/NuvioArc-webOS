@@ -321,3 +321,8 @@
   color: #ffffff;
   background: rgba(0, 0, 0, 0.78);
 }
+
+/* Isolate Discover grid card repaints on webOS Chromium */
+.discover-card {
+  contain: layout style paint;
+}
