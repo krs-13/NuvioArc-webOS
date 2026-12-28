@@ -22,6 +22,7 @@ import { shouldDeferHomeRowImages } from "./homeScreenHelpers-14-get-home-grid-c
 import { createPosterCardMarkup } from "./homeScreenHelpers-15-create-poster-card-markup.js";
 import { renderRowHeader } from "./homeScreenHelpers-12-build-hero-indicators.js";
 import { t } from "./homeScreenHelpers-01-modern-sidebar-pill-auto-collapse-ms.js";
+import { isTitleItemWatched } from "../../components/watchedTitleBadge.js";
 
 export function continueWatchingStreamParams(item, options = {}) {
   const normalized = normalizeContinueWatchingItem(item);
@@ -78,7 +79,8 @@ export function renderLegacyCatalogRowsMarkup(rows = [], options = {}) {
     loadMoreLabel = "",
     // Row key to the markup now in the DOM: as in the Modern layout, rows left
     // unchanged by a refresh are sent as empty stand-ins and not parsed again.
-    mountedRowMarkups = null
+    mountedRowMarkups = null,
+    watchedHomeVisibility = "SHOW"
   } = options;
   const catalogSeeAllMap = new Map();
   const sectionsMarkup = [];
@@ -134,7 +136,14 @@ export function renderLegacyCatalogRowsMarkup(rows = [], options = {}) {
         ? Boolean(rowData?.result?.data?.hasMore) || items.length > maxItems
         : Boolean(rowData?.result?.data?.hasMore) || (!loadMoreLabel && items.length >= 15));
     const gridLimit = Math.max(1, hasSeeAll ? maxItems - 1 : maxItems);
-    const visibleItems = isCollectionRow ? rowItems : layoutMode === "grid" ? rowItems.slice(0, gridLimit) : rowItems.slice(0, maxItems);
+    const visibleBaseItems = isCollectionRow ? rowItems : layoutMode === "grid" ? rowItems.slice(0, gridLimit) : rowItems.slice(0, maxItems);
+    const visibleItems =
+      !isCollectionRow && watchedHomeVisibility === "HIDE" && watchedTitleIds && typeof isTitleItemWatched === "function"
+        ? (() => {
+            const filtered = visibleBaseItems.filter((item) => !isTitleItemWatched(item, watchedTitleIds));
+            return filtered.length ? filtered : visibleBaseItems;
+          })()
+        : visibleBaseItems;
     const deferRowImages = deferImages && shouldDeferHomeRowImages(rowIndex, rowKey, focusedRowKey);
     const cardsMarkup = visibleItems
       .map((item, itemIndex) =>
@@ -150,7 +159,8 @@ export function renderLegacyCatalogRowsMarkup(rows = [], options = {}) {
           preferLandscapePosters,
           deferRowImages,
           watchedTitleIds,
-          cardSettings
+          cardSettings,
+          watchedHomeVisibility
         )
       )
       .join("");

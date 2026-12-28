@@ -17,6 +17,8 @@ import { LocalDebridAvailabilityService } from "../../core/debrid/localDebridAva
 import { DebridStreamPresentation } from "../../core/debrid/directDebridStreamPresentation.js";
 import { PluginStore, getEffectivePluginProfileId } from "../local/pluginStore.js";
 import { DebridSettingsStore } from "../local/debridSettingsStore.js";
+import { ArcStreamRulesStore } from "../local/arcStreamRulesStore.js";
+import { AddonHealthStore } from "../local/addonHealthStore.js";
 import { StreamSearchSessionCache } from "./streamSearchSessionCache.js";
 import { mapWithConcurrency } from "../../core/network/mapWithConcurrency.js";
 import {
@@ -34,6 +36,18 @@ import {
 
 const STREAM_SOURCE_REQUEST_TIMEOUT_MS = 60_000;
 const PLUGIN_STREAM_REQUEST_TIMEOUT_MS = 120_000;
+
+function getAddonStreamTimeoutMs() {
+  try {
+    const sec = Number(ArcStreamRulesStore.snapshot?.().addonTimeoutSec || 0);
+    if (Number.isFinite(sec) && sec > 0) {
+      return sec * 1000;
+    }
+  } catch (_) {
+    // ignore in minimal test contexts
+  }
+  return STREAM_SOURCE_REQUEST_TIMEOUT_MS;
+}
 
 function pluginSearchTimeoutMs(mediaType) {
   const configured = Number(PluginManager.getSearchTimeoutMs?.(mediaType) || 0);
@@ -182,13 +196,23 @@ class StreamRepository {
     });
   }
 
-  async getStreamsFromAddon(baseUrl, type, videoId, { signal = null } = {}) {
+  async getStreamsFromAddon(baseUrl, type, videoId, { signal = null, addonName = "" } = {}) {
     if (isMediaServerBase(baseUrl))
       return MediaServerRepository.streams(baseUrl, type, videoId, signal);
     const url = this.buildStreamUrl(baseUrl, type, videoId);
+    const startedAt = Date.now();
+    const timeoutMs = getAddonStreamTimeoutMs();
     const result = await safeApiCall(() =>
-      StreamApi.getStreams(url, { timeoutMs: STREAM_SOURCE_REQUEST_TIMEOUT_MS, signal })
+      StreamApi.getStreams(url, { timeoutMs, signal })
     );
+    const latencyMs = Math.max(0, Date.now() - startedAt);
+    if (!signal?.aborted) {
+      AddonHealthStore.record(addonName || baseUrl, {
+        ok: result.status === "success",
+        latencyMs,
+        error: result.status === "success" ? "" : result.message || result.error || ""
+      });
+    }
     if (result.status !== "success") {
       return result;
     }
@@ -373,7 +397,7 @@ class StreamRepository {
             addon.baseUrl,
             streamRequestType,
             videoId,
-            { signal: options.signal }
+            { signal: options.signal, addonName: String(addon.displayName || addon.name || "").trim() }
           );
           if (streamsResult.status === "success") {
             streamRequestSucceeded = true;

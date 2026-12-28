@@ -70,6 +70,10 @@ export function normalizeContinueWatchingItem(item) {
     country: firstNonEmpty(item.country),
     progressStatus: buildProgressStatus(resolvedItem),
     progressFraction: buildProgressFraction(resolvedItem),
+    remainingEpisodes:
+      Number.isFinite(Number(resolvedItem?.remainingEpisodes)) && Number(resolvedItem.remainingEpisodes) > 0
+        ? Math.floor(Number(resolvedItem.remainingEpisodes))
+        : 0,
     episodeCode: isSeries ? formatEpisodeCode(item.season, item.episode) : "",
     episodeTitle: isSeries ? firstNonEmpty(item.episodeTitle, item.subtitle) : ""
   };

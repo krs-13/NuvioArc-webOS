@@ -179,13 +179,51 @@ export function createHomeScreenMethods23() {
       let legacyRowsPayload = null;
 
       const homeGateReleased = this.updateHomeStableGate();
+      const arcRules = internals.ArcStreamRulesStore?.snapshot?.() || {};
+      const watchedHomeVisibility = arcRules.watchedHomeVisibility || "SHOW";
+      const showEpisodesLeftBadge = arcRules.showEpisodesLeftBadge !== false;
+      const showScoutHomeRow = arcRules.showScoutHomeRow !== false;
+      if (showScoutHomeRow && homeGateReleased && !this.scoutHomeRow && !this._scoutHomeRowLoading && typeof internals.getDailyScoutPicks === "function") {
+        this._scoutHomeRowLoading = true;
+        internals
+          .getDailyScoutPicks()
+          .then((res) => {
+            this._scoutHomeRowLoading = false;
+            const shelves = Array.isArray(res?.shelves) ? res.shelves : [];
+            const picked =
+              shelves.find((s) => s.id === "picked_for_you") ||
+              shelves.find((s) => s.id === "hidden_gems") ||
+              shelves[0];
+            if (picked && Array.isArray(picked.items) && picked.items.length) {
+              this.scoutHomeRow = {
+                homeCatalogKey: "arc_scout_daily",
+                addonId: "arc_scout",
+                addonName: "Nuvio Arc",
+                catalogId: "scout_daily",
+                catalogName: picked.title || "Scout — Daily Picks",
+                type: "movie",
+                result: { status: "success", data: { items: picked.items, hasMore: false } }
+              };
+              if (this.container && !this.container.classList.contains("hidden")) {
+                this.render();
+              }
+            }
+          })
+          .catch(() => {
+            this._scoutHomeRowLoading = false;
+          });
+      }
+      const effectiveRows =
+        showScoutHomeRow && this.scoutHomeRow && Array.isArray(this.rows)
+          ? [this.scoutHomeRow, ...this.rows.filter((r) => r?.homeCatalogKey !== "arc_scout_daily")]
+          : this.rows;
       if (!homeGateReleased) {
         const bootGuard = globalThis.NuvioBootGuard;
         mainContentMarkup = bootGuard?.isSplashVisible() && bootGuard.isStartupSplashEnabled?.() !== false ? "" : renderHomeLoadingState();
         this.catalogSeeAllMap = new Map();
       } else if (this.layoutMode === "modern") {
         modernLayoutPayload = renderModernHomeLayout({
-          rows: this.rows,
+          rows: effectiveRows,
           heroItem,
           heroCandidates: this.heroCandidates,
           continueWatchingItems: continueWatchingRows.main,
@@ -212,6 +250,8 @@ export function createHomeScreenMethods23() {
           formatCatalogRowTitle,
           shouldDeferRowImages: shouldDeferHomeRowImages,
           watchedTitleIds: this.watchedTitleIds,
+          watchedHomeVisibility,
+          showEpisodesLeftBadge,
           rowMarkupCache: (this.rowMarkupCache = this.rowMarkupCache || new WeakMap()),
           mountedRowMarkups: canUpdateInPlace ? this.renderedRowMarkups : null,
           escapeHtml,
@@ -228,7 +268,8 @@ export function createHomeScreenMethods23() {
               itemLimit: continueWatchingRenderLimit,
               useEpisodeThumbnails: this.layoutPrefs?.useEpisodeThumbnailsInCw !== false,
               blurNextUp: resolveContinueWatchingBlurNextUp(this.layoutPrefs),
-              cardStyle: this.layoutPrefs?.continueWatchingCardStyle || "card"
+              cardStyle: this.layoutPrefs?.continueWatchingCardStyle || "card",
+              showEpisodesLeftBadge
             })
           : "";
         const upcomingHtml = continueWatchingEnabled
@@ -240,10 +281,11 @@ export function createHomeScreenMethods23() {
               itemLimit: continueWatchingRows.upcoming.length,
               useEpisodeThumbnails: this.layoutPrefs?.useEpisodeThumbnailsInCw !== false,
               blurNextUp: resolveContinueWatchingBlurNextUp(this.layoutPrefs),
-              cardStyle: this.layoutPrefs?.continueWatchingCardStyle || "card"
+              cardStyle: this.layoutPrefs?.continueWatchingCardStyle || "card",
+              showEpisodesLeftBadge
             })
           : "";
-        legacyRowsPayload = renderLegacyCatalogRowsMarkup(this.rows, {
+        legacyRowsPayload = renderLegacyCatalogRowsMarkup(effectiveRows, {
           layoutMode: this.layoutMode,
           showPosterLabels,
           showCatalogAddonName,
@@ -254,6 +296,7 @@ export function createHomeScreenMethods23() {
           rowItemLimit: classicCatalogRowItemLimit,
           gridMaxDisplayItems,
           watchedTitleIds: this.watchedTitleIds,
+          watchedHomeVisibility,
           mountedRowMarkups: canUpdateInPlace ? this.renderedRowMarkups : null
         });
         this.catalogSeeAllMap = legacyRowsPayload.catalogSeeAllMap;

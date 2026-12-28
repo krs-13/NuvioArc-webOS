@@ -3,6 +3,7 @@ import { unchangedHomeRowMarkup } from "./homeDomUpdate.js";
 import { I18n } from "../../../i18n/index.js";
 import { isMediaServerResumeRow } from "./homeUtils.js";
 import { buildHeroLogoErrorHandler } from "./homeImageHelpers.js";
+import { isTitleItemWatched } from "../../components/watchedTitleBadge.js";
 
 export const MODERN_HOME_CONSTANTS = {
   heroFocusDelayMs: 450,
@@ -73,6 +74,8 @@ export function renderModernHomeLayout({
   formatCatalogRowTitle,
   shouldDeferRowImages,
   watchedTitleIds = null,
+  watchedHomeVisibility = "SHOW",
+  showEpisodesLeftBadge = true,
   // Home only. A catalog landing re-renders Home once per row: without these
   // every pass rebuilt and re-parsed every row already on screen (4 s of a
   // 2025 webOS set's startup). rowMarkupCache: WeakMap of a row's items to its
@@ -126,9 +129,16 @@ export function renderModernHomeLayout({
       focusedRowKey === rowKey && Number.isFinite(focusedItemIndex)
         ? Math.max(0, Number(focusedItemIndex)) + 1
         : 0;
-    const visibleItems = isCollectionRow
+    const visibleBaseItems = isCollectionRow
       ? rowItems
       : rowItems.slice(0, Math.max(maxItems, focusedItemLimit));
+    const visibleItems =
+      !isCollectionRow && watchedHomeVisibility === "HIDE" && watchedTitleIds
+        ? (() => {
+            const filtered = visibleBaseItems.filter((item) => !isTitleItemWatched(item, watchedTitleIds));
+            return filtered.length ? filtered : visibleBaseItems;
+          })()
+        : visibleBaseItems;
     const rowTitle = isCollectionRow
       ? String(rowData.collectionTitle || rowData.collection?.title || "Collection")
       : formatCatalogRowTitle(
@@ -157,7 +167,8 @@ export function renderModernHomeLayout({
       preferLandscapePosters,
       deferRowImages,
       expandFocusedPoster && focusedRowKey === rowKey ? focusedItemIndex : -1,
-      posterSettingsKey
+      posterSettingsKey,
+      watchedHomeVisibility
     ].join("\u0000");
     const cached = rowMarkupCache && !isCollectionRow ? rowMarkupCache.get(rowItems) : null;
     if (cached && cached.key === cacheKey && cached.watchedTitleIds === watchedTitleIds) {
@@ -184,7 +195,8 @@ export function renderModernHomeLayout({
           preferLandscapePosters,
           deferRowImages,
           watchedTitleIds,
-          posterSettings
+          posterSettings,
+          watchedHomeVisibility
         )
       )
       .join("");
@@ -237,7 +249,8 @@ export function renderModernHomeLayout({
               useEpisodeThumbnails: useEpisodeThumbnailsInCw,
               blurNextUp: blurContinueWatchingNextUp,
               cardStyle: continueWatchingCardStyle,
-              posterSettings
+              posterSettings,
+              showEpisodesLeftBadge
             })}
             ${renderContinueWatchingSection(upcomingItems, {
               rowKey: "upcoming_section",
@@ -248,7 +261,8 @@ export function renderModernHomeLayout({
               useEpisodeThumbnails: useEpisodeThumbnailsInCw,
               blurNextUp: blurContinueWatchingNextUp,
               cardStyle: continueWatchingCardStyle,
-              posterSettings
+              posterSettings,
+              showEpisodesLeftBadge
             })}
             <div class="home-modern-catalogs">
               ${catalogSections}

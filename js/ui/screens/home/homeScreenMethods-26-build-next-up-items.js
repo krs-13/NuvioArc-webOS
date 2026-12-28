@@ -169,6 +169,20 @@ export function createHomeScreenMethods26() {
           });
           const inlineEpisodeRating = Number(nextEpisode.imdbRating);
           const episodeImdbRating = Number.isFinite(inlineEpisodeRating) && inlineEpisodeRating > 0 ? inlineEpisodeRating : null;
+          let remainingEpisodes = 0;
+          if (Array.isArray(meta?.videos) && meta.videos.length) {
+            const nextSeason = Number(nextEpisode.season || 0);
+            const nextEp = Number(nextEpisode.episode || 0);
+            for (const video of meta.videos) {
+              const vSeason = Number(video?.season || 0);
+              const vEpisode = Number(video?.episode || 0);
+              if (vSeason <= 0 || vEpisode <= 0) continue;
+              if (vSeason < nextSeason || (vSeason === nextSeason && vEpisode < nextEp)) continue;
+              if (hasEpisodeAiredForContinueWatching(video?.released)) {
+                remainingEpisodes += 1;
+              }
+            }
+          }
 
           return {
             contentId,
@@ -177,6 +191,7 @@ export function createHomeScreenMethods26() {
             season: Number(nextEpisode.season || 0) || null,
             episode: Number(nextEpisode.episode || 0) || null,
             episodeTitle: firstNonEmpty(nextEpisode.title),
+            remainingEpisodes,
             positionMs: 0,
             durationMs: 0,
             updatedAt: Number(progressEntry?.updatedAt || Date.now()),

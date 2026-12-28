@@ -3,7 +3,14 @@ import { WatchProgressStore } from "../../../data/local/watchProgressStore.js";
 import { MediaServerRepository, canResolveMediaServerStream } from "../../../data/mediaserver/mediaServerRepository.js";
 import { StreamLinkCacheStore } from "../../../data/local/streamLinkCacheStore.js";
 import { findSourceRefreshCandidate, hasLikelyExpiringPlaybackCredentials } from "../../../core/player/playbackUrlCredentials.js";
-import { isSourceFallbackActive, nextSourceFallbackCandidate, sourceFallbackKey } from "../../../core/player/sourceFallback.js";
+import {
+  ARC_MANUAL_FALLBACK_MAX_SOURCES,
+  isSourceFallbackActive,
+  nextManualFallbackCandidate,
+  nextSourceFallbackCandidate,
+  sourceFallbackKey
+} from "../../../core/player/sourceFallback.js";
+import { ArcStreamRulesStore } from "../../../data/local/arcStreamRulesStore.js";
 import * as internals from "./playerScreenContext.js";
 import { UsenetStartupDiagnostics } from "../../../core/usenet/usenetStartupDiagnostics.js";
 
@@ -529,19 +536,28 @@ export function createPlayerScreenMethods35() {
         return true;
       }
       const settings = PlayerSettingsStore.get();
+      const autoFallbackActive = isSourceFallbackActive(settings);
+      const manualArcFallbackActive =
+        !autoFallbackActive &&
+        Boolean(ArcStreamRulesStore.snapshot?.().autoFallbackManualStreams);
       if (
         this.sourceFallbackExhausted ||
-        !isSourceFallbackActive(settings) ||
+        (!autoFallbackActive && !manualArcFallbackActive) ||
         this.hasPresentedPlaybackFrame ||
         this.isLivePlayback?.() === true
       ) {
         return false;
       }
       const candidate = this.getCurrentStreamCandidate?.() || null;
-      if (!candidate || !this.autoSelectedSourceKey || sourceFallbackKey(candidate) !== this.autoSelectedSourceKey) {
+      if (
+        !candidate ||
+        (autoFallbackActive && (!this.autoSelectedSourceKey || sourceFallbackKey(candidate) !== this.autoSelectedSourceKey))
+      ) {
         return false;
       }
-      const maxSources = Number(settings.streamAutoPlayFallbackMaxSources || 0);
+      const maxSources = autoFallbackActive
+        ? Number(settings.streamAutoPlayFallbackMaxSources || 0)
+        : ARC_MANUAL_FALLBACK_MAX_SOURCES;
       const linkCacheParams = this.params?.streamRouteParams || this.params || {};
       if (this.sourceFallbackAttempts >= maxSources) {
         // The last source tried was saved for reuse when it started, but it failed.
@@ -588,20 +604,29 @@ export function createPlayerScreenMethods35() {
             return;
           }
           while (this.sourceFallbackAttempts < maxSources) {
-            const next = nextSourceFallbackCandidate({
-              streams: this.streamCandidates,
-              settings,
-              installedAddonNames,
-              triedKeys,
-              failedAddonName,
-              failedInfoHash
-            });
+            const next = autoFallbackActive
+              ? nextSourceFallbackCandidate({
+                  streams: this.streamCandidates,
+                  settings,
+                  installedAddonNames,
+                  triedKeys,
+                  failedAddonName,
+                  failedInfoHash
+                })
+              : nextManualFallbackCandidate({
+                  streams: this.streamCandidates,
+                  triedKeys,
+                  failedAddonName,
+                  failedInfoHash
+                });
             if (!next) {
               break;
             }
             triedKeys.add(sourceFallbackKey(next));
             this.sourceFallbackAttempts += 1;
-            this.loadingTorrentStatus = t("player_trying_next_stream", [this.sourceFallbackAttempts], `Trying next stream (attempt %1$d)…`);
+            this.loadingTorrentStatus = autoFallbackActive
+              ? t("player_trying_next_stream", [this.sourceFallbackAttempts], `Trying next stream (attempt %1$d)…`)
+              : `Stream failed — trying next source (${this.sourceFallbackAttempts}/${maxSources})…`;
             this.refreshLoadingOverlayPresentation?.();
             this.syncLoadingOverlayStatus?.();
             let playable = { ...next };

@@ -173,6 +173,7 @@ export function createPlayerScreenMethods15() {
             <div id="playerSpeedDialog" class="player-modal player-speed-modal hidden"></div>
             <div id="playerSourcesPanel" class="player-sources-panel hidden"></div>
 
+            <div id="playerStatsOverlay" class="player-stats-overlay hidden" hidden aria-live="polite"></div>
             <div id="playerControlsOverlay" class="player-controls-overlay">
               <div class="player-controls-gradient player-controls-gradient-top"></div>
               <div class="player-controls-gradient player-controls-gradient-bottom"></div>
@@ -267,6 +268,7 @@ export function createPlayerScreenMethods15() {
             seekPreview: uiRoot.querySelector("#playerSeekPreview"),
             seekFill: uiRoot.querySelector("#playerSeekFill"),
             pauseOverlay: uiRoot.querySelector("#playerPauseOverlay"),
+            statsOverlay: uiRoot.querySelector("#playerStatsOverlay"),
             nextEpisodeCard: uiRoot.querySelector("#playerNextEpisodeCard"),
             postPlay: uiRoot.querySelector("#playerPostPlayRecommendation"),
             modalBackdrop: uiRoot.querySelector("#playerModalBackdrop"),

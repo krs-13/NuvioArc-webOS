@@ -417,6 +417,12 @@ export function extractArcStreamTraits(stream = {}, context = {}) {
   const estimatedMbps = sizeBytes > 0 ? (sizeBytes * 8) / (runtimeSeconds * 1_000_000) : 0;
   const hdrDv = /\b(?:dolby[ ._-]?vision|dovi|dv)\b/i.test(text);
   const hdr10 = /\bhdr(?:10\+?)?\b/i.test(text);
+  const hasHdr = Boolean(hdrDv || hdr10 || /\b(?:hdr|hdr10\+?|dolby[ ._-]?vision|hlg)\b/i.test(text));
+  const hasPortuguese = Boolean(
+    /(?:^|[\s._\-[(|/])(?:pt[-_ .]?br|portugu[eê]s|brazilian|dublado|dual[ ._-]?[aá]udio|nacional|ptbr)(?:$|[\s._\-)|/\]])/i.test(
+      text
+    ) || /🇧🇷|🇵🇹/.test(text)
+  );
   const losslessAudio = /\b(?:truehd|dts[ ._-]?hd|atmos|flac|pcm)\b/i.test(text);
   const hasAtmos = /\b(?:dolby[ ._-]?atmos|atmos)\b/i.test(text);
   const efficientCodec = /\b(?:hevc|x265|h\.?265|av1)\b/i.test(text);
@@ -432,6 +438,9 @@ export function extractArcStreamTraits(stream = {}, context = {}) {
     LOW_QUALITY_REGEX.test(text);
   const trustedBoost = trustedGroupBoost(source, groupLower);
   const readyToPlay = isReadyToPlay(stream);
+  const isCached = Boolean(
+    readyToPlay || /⚡|\[(?:rd|ad|tb|pm|ed|dl)\+\]|\bcached\b|\binstant\b/i.test(text)
+  );
   const isDualOrMulti = /\b(?:dual|multi)\b/i.test(text);
 
   return {
@@ -444,6 +453,8 @@ export function extractArcStreamTraits(stream = {}, context = {}) {
     estimatedMbps,
     hdrDv,
     hdr10,
+    hasHdr,
+    hasPortuguese,
     losslessAudio,
     hasAtmos,
     efficientCodec,
@@ -453,6 +464,7 @@ export function extractArcStreamTraits(stream = {}, context = {}) {
     lowQuality,
     trustedBoost,
     readyToPlay,
+    isCached,
     isDualOrMulti
   };
 }
@@ -557,6 +569,15 @@ function buildReasons(traits, rules, speedCeilingMbps) {
   if (traits.hasAtmos && rules?.requireAtmos) {
     reasons.push({ kind: "ATMOS", label: "Atmos" });
   }
+  if (traits.hasHdr && rules?.requireHdr) {
+    reasons.push({ kind: "HDR", label: traits.hdrDv ? "DV" : "HDR" });
+  }
+  if (traits.hasPortuguese && rules?.requirePortuguese) {
+    reasons.push({ kind: "PT_BR", label: "PT-BR" });
+  }
+  if (traits.isCached && rules?.requireCached) {
+    reasons.push({ kind: "CACHED", label: "Cached" });
+  }
   if (speedCeilingMbps > 0 && traits.estimatedMbps > 0) {
     if (traits.estimatedMbps > speedCeilingMbps) {
       reasons.push({
@@ -599,6 +620,9 @@ export function applyArcStreamRules(streams = [], rules = {}, context = {}) {
   const hideUpscales = Boolean(rules?.hideUpscales);
   const boostTrustedGroups = rules?.boostTrustedGroups !== false;
   const requireAtmos = Boolean(rules?.requireAtmos);
+  const requireHdr = Boolean(rules?.requireHdr);
+  const requirePortuguese = Boolean(rules?.requirePortuguese);
+  const requireCached = Boolean(rules?.requireCached);
   const defaultMinRemaining =
     hideLowQualityGroups && style === "CUSTOM" ? 1 : DEFAULT_MIN_REMAINING;
   const minimumRemaining = Math.max(0, Number(rules?.minimumRemaining ?? defaultMinRemaining));
@@ -610,7 +634,10 @@ export function applyArcStreamRules(streams = [], rules = {}, context = {}) {
     speedCeilingMbps <= 0 &&
     !hideLowQualityGroups &&
     !hideUpscales &&
-    !requireAtmos;
+    !requireAtmos &&
+    !requireHdr &&
+    !requirePortuguese &&
+    !requireCached;
 
   if (isNoop) {
     return {
@@ -654,6 +681,21 @@ export function applyArcStreamRules(streams = [], rules = {}, context = {}) {
     const atmosOnly = active.filter((entry) => entry.traits.hasAtmos);
     hiddenCount += active.length - atmosOnly.length;
     active = atmosOnly;
+  }
+  if (requireHdr) {
+    const hdrOnly = active.filter((entry) => entry.traits.hasHdr);
+    hiddenCount += active.length - hdrOnly.length;
+    active = hdrOnly;
+  }
+  if (requirePortuguese) {
+    const ptOnly = active.filter((entry) => entry.traits.hasPortuguese);
+    hiddenCount += active.length - ptOnly.length;
+    active = ptOnly;
+  }
+  if (requireCached) {
+    const cachedOnly = active.filter((entry) => entry.traits.isCached);
+    hiddenCount += active.length - cachedOnly.length;
+    active = cachedOnly;
   }
   if (hideLowQualityGroups || hideUpscales) {
     const kept = active.filter((entry) => !entry.isExcluded);

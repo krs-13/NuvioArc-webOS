@@ -147,6 +147,11 @@ export function createPlayerScreenMethods28() {
           title: t("cd_stream_info", {}, "Stream info")
         },
         {
+          action: "toggleStats",
+          label: this.statsOverlayVisible ? "Stats ✓" : "Stats",
+          title: t("arc_player_stats", {}, "Stats for Nerds")
+        },
+        {
           action: "backFromMore",
           icon: "assets/icons/ic_player_chevron_left.svg",
           useMask: true,

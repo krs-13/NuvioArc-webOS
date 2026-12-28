@@ -225,6 +225,20 @@ export function createPlayerScreenMethods68() {
         this.showStreamInfo();
         return;
       }
+      if (action === "toggleStats") {
+        this.statsOverlayVisible = !this.statsOverlayVisible;
+        const overlay = this.uiRefs?.statsOverlay;
+        if (overlay) {
+          overlay.classList.toggle("hidden", !this.statsOverlayVisible);
+          overlay.hidden = !this.statsOverlayVisible;
+          if (this.statsOverlayVisible) {
+            this._lastStatsRefreshAt = 0;
+            this.renderStatsOverlay?.(true);
+          }
+        }
+        this.renderControlButtons?.();
+        return;
+      }
       if (action === "more") {
         this.stickyProgressFocus = false;
         this.moreActionsVisible = true;

@@ -23,6 +23,9 @@ import {
   getDailyScoutPicks,
   queryScoutTitles
 } from "../../../core/scout/scoutEngine.js";
+import { ScoutTasteStore } from "../../../data/local/scoutTasteStore.js";
+import { askScoutAi } from "../../../core/scout/scoutAskService.js";
+import { pickRandomMixEpisode } from "../../../core/scout/scoutMixService.js";
 
 const DPAD_REPEAT_THROTTLE_MS = 80;
 const BACKDROP_DEBOUNCE_MS = 180;
@@ -97,6 +100,8 @@ export const ScoutScreen = {
     this.filters = { ...DEFAULT_SCOUT_FILTERS };
     this.discoverItems = [];
     this.dailyShelves = [];
+    this.askItems = [];
+    this.askPromptLabel = "";
     this.loading = true;
     this.error = "";
     this.focusedItem = null;
@@ -221,6 +226,9 @@ export const ScoutScreen = {
       { key: "decade", label: scoutLabel(findPreset(SCOUT_DECADES, this.filters.decade), pt), list: SCOUT_DECADES },
       { key: "country", label: scoutLabel(findPreset(SCOUT_COUNTRIES, this.filters.country), pt), list: SCOUT_COUNTRIES },
       { key: "award", label: scoutLabel(findPreset(SCOUT_AWARDS, this.filters.award), pt), list: SCOUT_AWARDS },
+      { key: "askAi", label: pt ? "Perguntar IA" : "Ask AI", list: null },
+      { key: "mix", label: pt ? "Mix" : "Mix", list: null },
+      { key: "rate", label: pt ? "Avaliar" : "Rate", list: null },
       { key: "refresh", label: pt ? "Atualizar" : "Refresh", list: null },
       { key: "reset", label: pt ? "Limpar" : "Reset", list: null }
     ];
@@ -229,6 +237,19 @@ export const ScoutScreen = {
   getShelves() {
     const pt = usePt();
     const shelves = [];
+    if (Array.isArray(this.askItems) && this.askItems.length) {
+      shelves.push({
+        id: "scout_ask",
+        title: this.askPromptLabel
+          ? pt
+            ? `Scout IA: "${this.askPromptLabel}"`
+            : `Scout AI: "${this.askPromptLabel}"`
+          : pt
+            ? "Respostas do Scout IA"
+            : "Scout AI Picks",
+        items: this.askItems
+      });
+    }
     if (this.discoverItems.length) {
       const awardPreset = findPreset(SCOUT_AWARDS, this.filters.award);
       const moodPreset = findPreset(SCOUT_MOODS, this.filters.mood);
@@ -255,7 +276,8 @@ export const ScoutScreen = {
   buildMetaPillsMarkup(hero) {
     return [
       hero?.releaseInfo ? `<span class="scout-meta-pill">${escapeHtml(hero.releaseInfo)}</span>` : "",
-      hero?.imdbRating ? `<span class="scout-meta-pill is-rating">★ ${escapeHtml(hero.imdbRating)}</span>` : ""
+      hero?.imdbRating ? `<span class="scout-meta-pill is-rating">★ ${escapeHtml(hero.imdbRating)}</span>` : "",
+      hero?.scoutReason ? `<span class="scout-reason-pill">${escapeHtml(hero.scoutReason)}</span>` : ""
     ]
       .filter(Boolean)
       .join("");
@@ -294,8 +316,16 @@ export const ScoutScreen = {
             const cards = shelf.items
               .map((item, colIdx) => {
                 const focused = this.focusRow === rowIndex && this.focusCol === colIdx;
+                const rating = ScoutTasteStore.getRating(item);
+                const ratingBadge =
+                  rating === "love"
+                    ? `<span class="scout-rating-badge is-love" aria-label="Loved">♥</span>`
+                    : rating === "like"
+                      ? `<span class="scout-rating-badge is-like" aria-label="Liked">👍</span>`
+                      : "";
                 return `
                   <article class="scout-card focusable${focused ? " focused" : ""}" data-scout-action="openItem" data-item-id="${escapeHtml(item.id)}" data-item-type="${escapeHtml(item.type)}" data-row="${rowIndex}" data-col="${colIdx}">
+                    ${ratingBadge}
                     ${item.poster ? `<img src="${escapeHtml(item.poster)}" alt="${escapeHtml(item.name)}" loading="lazy" decoding="async" />` : `<div class="scout-card-placeholder">${escapeHtml(item.name)}</div>`}
                     <div class="scout-card-meta">
                       <div class="scout-card-title">${escapeHtml(item.name)}</div>
@@ -489,6 +519,302 @@ export const ScoutScreen = {
     dialog.mount(document.body);
   },
 
+  openRateDialog() {
+    const item = this.focusedItem;
+    if (!item?.id) return;
+    if (this.filterDialog) {
+      this.filterDialog.destroy?.();
+      this.filterDialog = null;
+    }
+    const pt = usePt();
+    const currentRating = ScoutTasteStore.getRating(item);
+    const inMix =
+      item.type === "series" &&
+      ScoutTasteStore.getMixShows().some((s) => s.id === item.id);
+    const closeDialog = () => {
+      const dialog = this.filterDialog;
+      this.filterDialog = null;
+      dialog?.destroy?.();
+      const target = this._focusRows[this.focusRow]?.[this.focusCol];
+      if (target) focusWithoutAutoScroll(target);
+    };
+    const buttons = [
+      {
+        label: `${currentRating === "love" ? "✓ " : ""}${pt ? "♥ Amei" : "♥ Love it"}`,
+        key: "love",
+        onAction: () => {
+          ScoutTasteStore.setRating(item, "love");
+          clearDailyScoutPicksCache();
+          closeDialog();
+          this.render();
+        }
+      },
+      {
+        label: `${currentRating === "like" ? "✓ " : ""}${pt ? "👍 Gostei" : "👍 Like it"}`,
+        key: "like",
+        onAction: () => {
+          ScoutTasteStore.setRating(item, "like");
+          clearDailyScoutPicksCache();
+          closeDialog();
+          this.render();
+        }
+      },
+      {
+        label: `${currentRating === "dislike" ? "✓ " : ""}${pt ? "✕ Não é pra mim" : "✕ Not for me"}`,
+        key: "dislike",
+        onAction: () => {
+          ScoutTasteStore.setRating(item, "dislike");
+          clearDailyScoutPicksCache();
+          this.discoverItems = this.discoverItems.filter((x) => x.id !== item.id);
+          this.askItems = this.askItems.filter((x) => x.id !== item.id);
+          closeDialog();
+          this.render();
+        }
+      }
+    ];
+    if (item.type === "series") {
+      buttons.push({
+        label: inMix
+          ? pt
+            ? "− Remover do Mix"
+            : "− Remove from Mix"
+          : pt
+            ? "+ Adicionar ao Mix"
+            : "+ Add to Mix",
+        key: "toggleMix",
+        onAction: () => {
+          ScoutTasteStore.toggleMixShow(item);
+          closeDialog();
+        }
+      });
+    }
+    if (currentRating) {
+      buttons.push({
+        label: pt ? "Limpar avaliação" : "Clear rating",
+        key: "clear",
+        onAction: () => {
+          ScoutTasteStore.removeRating(item);
+          closeDialog();
+          this.render();
+        }
+      });
+    }
+    const dialog = new NuvioDialog({
+      title: item.name || (pt ? "Avaliar" : "Rate"),
+      widthVw: 38,
+      suppressEnterUntilKeyUp: true,
+      buttons,
+      onDismiss: closeDialog
+    });
+    this.filterDialog = dialog;
+    dialog.mount(document.body);
+  },
+
+  openAskAiDialog() {
+    const pt = usePt();
+    const aiConfig = ScoutTasteStore.getAiConfig();
+    if (this.filterDialog) {
+      this.filterDialog.destroy?.();
+      this.filterDialog = null;
+    }
+    const closeDialog = () => {
+      const dialog = this.filterDialog;
+      this.filterDialog = null;
+      dialog?.destroy?.();
+      const target = this._focusRows[this.focusRow]?.[this.focusCol];
+      if (target) focusWithoutAutoScroll(target);
+    };
+    const runPrompt = async (promptText) => {
+      closeDialog();
+      const trimmed = String(promptText || "").trim();
+      if (!trimmed) return;
+      this.loading = true;
+      this.error = "";
+      this.askPromptLabel = trimmed;
+      this.render();
+      try {
+        const items = await askScoutAi(trimmed, {
+          aiConfig,
+          language: pt ? "pt-BR" : "en-US",
+          signal: this.abortController?.signal || null
+        });
+        this.askItems = items;
+        if (items.length) {
+          this.focusedItem = items[0];
+          this.focusRow = 1;
+          this.focusCol = 0;
+        } else {
+          this.error = pt
+            ? "A IA não retornou títulos válidos no TMDB."
+            : "AI did not return valid TMDB titles.";
+        }
+      } catch (err) {
+        this.error = String(err?.message || (pt ? "Erro ao consultar IA." : "Failed to query AI."));
+      } finally {
+        this.loading = false;
+        this.render();
+      }
+    };
+    if (!aiConfig.apiKey) {
+      const dialog = new NuvioDialog({
+        title: pt ? "Scout IA — Chave necessária" : "Scout AI — Key required",
+        widthVw: 42,
+        suppressEnterUntilKeyUp: true,
+        buttons: [
+          {
+            label: pt ? "Abrir Configurações → Nuvio Arc" : "Open Settings → Nuvio Arc",
+            key: "settings",
+            onAction: () => {
+              closeDialog();
+              Router.navigate("settings");
+            }
+          },
+          { label: pt ? "Fechar" : "Close", key: "close", onAction: closeDialog }
+        ],
+        onDismiss: closeDialog
+      });
+      this.filterDialog = dialog;
+      dialog.mount(document.body);
+      return;
+    }
+    const presets = pt
+      ? [
+          "Filmes tipo Inception mas mais curtos",
+          "Suspense psicológico dos anos 2000",
+          "Comédias leves para ver em família",
+          "Ficção científica inteligente pouco conhecida"
+        ]
+      : [
+          "Films like Inception but shorter",
+          "2000s psychological thrillers",
+          "Light comedies for family night",
+          "Underrated smart sci-fi movies"
+        ];
+    const dialog = new NuvioDialog({
+      title: pt ? "Perguntar ao Scout IA" : "Ask Scout AI",
+      widthVw: 44,
+      suppressEnterUntilKeyUp: true,
+      buttons: [
+        ...presets.map((p, idx) => ({
+          label: p,
+          key: `preset_${idx}`,
+          onAction: () => void runPrompt(p)
+        })),
+        {
+          label: pt ? "Digitar pedido personalizado..." : "Type custom prompt...",
+          key: "custom",
+          onAction: () => {
+            const custom = globalThis.prompt?.(
+              pt ? "O que você quer assistir?" : "What are you in the mood for?"
+            );
+            if (custom) void runPrompt(custom);
+            else closeDialog();
+          }
+        }
+      ],
+      onDismiss: closeDialog
+    });
+    this.filterDialog = dialog;
+    dialog.mount(document.body);
+  },
+
+  openMixDialog() {
+    const pt = usePt();
+    const mixShows = ScoutTasteStore.getMixShows();
+    if (this.filterDialog) {
+      this.filterDialog.destroy?.();
+      this.filterDialog = null;
+    }
+    const closeDialog = () => {
+      const dialog = this.filterDialog;
+      this.filterDialog = null;
+      dialog?.destroy?.();
+      const target = this._focusRows[this.focusRow]?.[this.focusCol];
+      if (target) focusWithoutAutoScroll(target);
+    };
+    const launchMix = async (unwatchedOnly) => {
+      closeDialog();
+      this.loading = true;
+      this.error = "";
+      this.render();
+      try {
+        const pick = await pickRandomMixEpisode(mixShows, {
+          unwatchedOnly,
+          signal: this.abortController?.signal || null
+        });
+        if (!pick) {
+          this.error = pt
+            ? "Nenhum episódio disponível no Mix. Adicione séries pelo botão Avaliar."
+            : "No episodes found in Mix. Add series using the Rate button.";
+        } else {
+          Router.navigate("stream", {
+            itemId: pick.show.id,
+            itemType: "series",
+            tmdbId: pick.show.tmdbId,
+            itemTitle: pick.show.name,
+            season: pick.season,
+            episode: pick.episode,
+            episodeTitle: pick.episodeTitle
+          });
+          return;
+        }
+      } catch (err) {
+        this.error = String(err?.message || "Scout Mix error.");
+      } finally {
+        this.loading = false;
+        this.render();
+      }
+    };
+    const buttons = [];
+    if (mixShows.length) {
+      buttons.push({
+        label: pt
+          ? `▶ Episódio aleatório não assistido (${mixShows.length} séries)`
+          : `▶ Random unwatched episode (${mixShows.length} shows)`,
+        key: "playUnwatched",
+        onAction: () => void launchMix(true)
+      });
+      buttons.push({
+        label: pt ? "▶ Qualquer episódio aleatório" : "▶ Any random episode",
+        key: "playAny",
+        onAction: () => void launchMix(false)
+      });
+    }
+    if (this.focusedItem?.type === "series") {
+      const exists = mixShows.some((s) => s.id === this.focusedItem.id);
+      buttons.push({
+        label: exists
+          ? pt
+            ? `− Remover "${this.focusedItem.name}"`
+            : `− Remove "${this.focusedItem.name}"`
+          : pt
+            ? `+ Adicionar "${this.focusedItem.name}"`
+            : `+ Add "${this.focusedItem.name}"`,
+        key: "toggleFocused",
+        onAction: () => {
+          ScoutTasteStore.toggleMixShow(this.focusedItem);
+          closeDialog();
+        }
+      });
+    }
+    if (!buttons.length) {
+      buttons.push({
+        label: pt ? "Foque em uma série para adicionar ao Mix" : "Focus a series to add it to Mix",
+        key: "empty",
+        onAction: closeDialog
+      });
+    }
+    const dialog = new NuvioDialog({
+      title: pt ? "Scout Mix (Aleatório)" : "Scout Mix (Shuffle)",
+      widthVw: 42,
+      suppressEnterUntilKeyUp: true,
+      buttons,
+      onDismiss: closeDialog
+    });
+    this.filterDialog = dialog;
+    dialog.mount(document.body);
+  },
+
   onPointerActivate(target) {
     if (!target || !this.container?.contains(target)) {
       return false;
@@ -514,7 +840,15 @@ export const ScoutScreen = {
         void this.loadData({ forceDaily: true });
       } else if (filterKey === "reset") {
         this.filters = { ...DEFAULT_SCOUT_FILTERS };
+        this.askItems = [];
+        this.askPromptLabel = "";
         void this.reloadDiscoverOnly();
+      } else if (filterKey === "askAi") {
+        this.openAskAiDialog();
+      } else if (filterKey === "mix") {
+        this.openMixDialog();
+      } else if (filterKey === "rate") {
+        this.openRateDialog();
       } else {
         this.openFilterPicker(filterKey);
       }

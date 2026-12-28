@@ -7,8 +7,10 @@ import { renderPlaybackP2pBody } from "./settingsScreenPlaybackMarkup-05-p2p.js"
 import {
   ArcStreamRulesStore,
   ARC_SORT_LABELS,
-  ARC_STYLE_LABELS
+  ARC_STYLE_LABELS,
+  ARC_WATCHED_VISIBILITY_LABELS
 } from "../../../data/local/arcStreamRulesStore.js";
+import { ScoutTasteStore } from "../../../data/local/scoutTasteStore.js";
 
 export function renderPlaybackSectionMarkup(model) {
   const {
@@ -86,6 +88,7 @@ export function renderPlaybackSectionMarkup(model) {
         `
     : "";
   const arcRules = ArcStreamRulesStore.snapshot();
+  const scoutAi = ScoutTasteStore.getAiConfig();
   const arcBody = `
           <div class="settings-stack">
             ${this.renderActionRow({
@@ -131,10 +134,64 @@ export function renderPlaybackSectionMarkup(model) {
               checked: Boolean(arcRules.requireAtmos)
             })}
             ${this.renderToggleRow({
+              focusKey: "playback:arc:requireHdr",
+              title: t("arc_require_hdr", {}, "HDR / Dolby Vision Only"),
+              subtitle: t("arc_require_hdr_sub", {}, "Show only HDR, HDR10+, HLG or Dolby Vision streams."),
+              checked: Boolean(arcRules.requireHdr)
+            })}
+            ${this.renderToggleRow({
+              focusKey: "playback:arc:requirePortuguese",
+              title: t("arc_require_pt", {}, "Portuguese / Dubbed Only"),
+              subtitle: t("arc_require_pt_sub", {}, "Filter streams labelled PT-BR, Dublado, Dual Audio or Nacional."),
+              checked: Boolean(arcRules.requirePortuguese)
+            })}
+            ${this.renderToggleRow({
+              focusKey: "playback:arc:requireCached",
+              title: t("arc_require_cached", {}, "Cached / Instant Only"),
+              subtitle: t("arc_require_cached_sub", {}, "Show only cached or instant-play streams."),
+              checked: Boolean(arcRules.requireCached)
+            })}
+            ${this.renderActionRow({
+              focusKey: "playback:arc:watchedHomeVisibility",
+              title: t("arc_watched_home", {}, "Watched Titles on Home"),
+              subtitle: t("arc_watched_home_sub", {}, "Show, Dim or Hide titles already marked as watched in Home rows."),
+              value: ARC_WATCHED_VISIBILITY_LABELS[arcRules.watchedHomeVisibility] || arcRules.watchedHomeVisibility
+            })}
+            ${this.renderToggleRow({
+              focusKey: "playback:arc:showEpisodesLeft",
+              title: t("arc_episodes_left", {}, "Continue Watching: episodes left"),
+              subtitle: t("arc_episodes_left_sub", {}, "Show a +N ep badge on series cards with aired episodes remaining."),
+              checked: arcRules.showEpisodesLeftBadge !== false
+            })}
+            ${this.renderToggleRow({
+              focusKey: "playback:arc:showScoutHomeRow",
+              title: t("arc_scout_home_row", {}, "Home: Scout Daily Picks row"),
+              subtitle: t("arc_scout_home_row_sub", {}, "Show Scout's personalized daily recommendations row on Home."),
+              checked: arcRules.showScoutHomeRow !== false
+            })}
+            ${this.renderToggleRow({
+              focusKey: "playback:arc:autoFallbackManual",
+              title: t("arc_auto_fallback_manual", {}, "Auto-fallback dead streams"),
+              subtitle: t("arc_auto_fallback_manual_sub", {}, "Automatically try up to 3 alternative streams if a selected link fails to start."),
+              checked: arcRules.autoFallbackManualStreams !== false
+            })}
+            ${this.renderActionRow({
+              focusKey: "playback:arc:addonTimeout",
+              title: t("arc_addon_timeout", {}, "Add-on Stream Timeout"),
+              subtitle: t("arc_addon_timeout_sub", {}, "Maximum wait per add-on before giving up (Default = 60s)."),
+              value: arcRules.addonTimeoutSec > 0 ? `${arcRules.addonTimeoutSec}s` : t("common_default", {}, "Default")
+            })}
+            ${this.renderToggleRow({
               focusKey: "playback:arc:cwPickStream",
               title: t("arc_cw_pick_stream", {}, "Continue Watching: pick stream"),
               subtitle: t("arc_cw_pick_stream_sub", {}, "Always open the stream picker when selecting Continue Watching items."),
               checked: arcRules.continueWatchingAlwaysPickStream !== false
+            })}
+            ${this.renderActionRow({
+              focusKey: "playback:arc:scoutAiConfig",
+              title: t("arc_scout_ai", {}, "Scout Ask AI (API Key)"),
+              subtitle: t("arc_scout_ai_sub", {}, "Configure Gemini, OpenAI, Groq or custom endpoint for Scout Ask."),
+              value: scoutAi.apiKey ? `${scoutAi.provider.toUpperCase()} • Configured` : t("common_off", {}, "Not set")
             })}
             ${this.renderActionRow({
               focusKey: "playback:arc:refreshScout",

@@ -45,6 +45,7 @@ import {
   ARC_VIEWING_STYLES
 } from "../../../data/local/arcStreamRulesStore.js";
 import { applyArcStreamRules } from "../../../core/streams/arcStreamRules.js";
+import { AddonHealthStore } from "../../../data/local/addonHealthStore.js";
 import {
   ensureWebOsImageProxyReady,
   onWebOsImageProxyReady
@@ -136,6 +137,7 @@ export {
   ARC_STYLE_LABELS,
   ARC_VIEWING_STYLES,
   applyArcStreamRules,
+  AddonHealthStore,
   ensureWebOsImageProxyReady,
   onWebOsImageProxyReady,
   clearFailedAddonLogos,

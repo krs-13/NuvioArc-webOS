@@ -25,6 +25,7 @@ const AUTOPLAY_REGEX_PRESETS = [
 ];
 import * as internals from "./settingsScreenContext.js";
 import { ArcStreamRulesStore } from "../../../data/local/arcStreamRulesStore.js";
+import { SCOUT_AI_PROVIDERS, ScoutTasteStore } from "../../../data/local/scoutTasteStore.js";
 import { clearDailyScoutPicksCache } from "../../../core/scout/scoutEngine.js";
 
 export function registerPlaybackActionsPart01(model) {
@@ -86,6 +87,65 @@ export function registerPlaybackActionsPart01(model) {
   });
   this.actionMap.set("playback:arc:requireAtmos", () => {
     ArcStreamRulesStore.toggleAtmosFilter();
+  });
+  this.actionMap.set("playback:arc:requireHdr", () => {
+    ArcStreamRulesStore.toggleHdrFilter();
+  });
+  this.actionMap.set("playback:arc:requirePortuguese", () => {
+    ArcStreamRulesStore.togglePortugueseFilter();
+  });
+  this.actionMap.set("playback:arc:requireCached", () => {
+    ArcStreamRulesStore.toggleCachedFilter();
+  });
+  this.actionMap.set("playback:arc:watchedHomeVisibility", () => {
+    ArcStreamRulesStore.cycleWatchedHomeVisibility();
+  });
+  this.actionMap.set("playback:arc:showEpisodesLeft", () => {
+    const current = ArcStreamRulesStore.snapshot();
+    ArcStreamRulesStore.set({ showEpisodesLeftBadge: current.showEpisodesLeftBadge === false });
+  });
+  this.actionMap.set("playback:arc:showScoutHomeRow", () => {
+    const current = ArcStreamRulesStore.snapshot();
+    ArcStreamRulesStore.set({ showScoutHomeRow: current.showScoutHomeRow === false });
+  });
+  this.actionMap.set("playback:arc:autoFallbackManual", () => {
+    const current = ArcStreamRulesStore.snapshot();
+    ArcStreamRulesStore.set({ autoFallbackManualStreams: current.autoFallbackManualStreams === false });
+  });
+  this.actionMap.set("playback:arc:addonTimeout", () => {
+    ArcStreamRulesStore.cycleAddonTimeout();
+  });
+  this.actionMap.set("playback:arc:scoutAiConfig", () => {
+    const aiConfig = ScoutTasteStore.getAiConfig();
+    this.openOptionDialog({
+      title: t("arc_scout_ai", {}, "Scout Ask AI"),
+      options: [
+        ...SCOUT_AI_PROVIDERS.map((p) => ({
+          id: `provider:${p}`,
+          label: `Provider: ${p.toUpperCase()}${aiConfig.provider === p ? " ✓" : ""}`
+        })),
+        { id: "setKey", label: aiConfig.apiKey ? "Update API Key" : "Set API Key" },
+        ...(aiConfig.apiKey ? [{ id: "clearKey", label: "Clear API Key" }] : [])
+      ],
+      selectedId: `provider:${aiConfig.provider}`,
+      returnFocusKey: "playback:arc:scoutAiConfig",
+      onSelect: (option) => {
+        const id = String(option.id || "");
+        if (id.startsWith("provider:")) {
+          ScoutTasteStore.setAiConfig({ provider: id.replace("provider:", "") });
+        } else if (id === "setKey") {
+          const nextKey = globalThis.prompt?.(
+            `Enter ${aiConfig.provider.toUpperCase()} API Key:`,
+            aiConfig.apiKey || ""
+          );
+          if (typeof nextKey === "string") {
+            ScoutTasteStore.setAiConfig({ apiKey: nextKey.trim() });
+          }
+        } else if (id === "clearKey") {
+          ScoutTasteStore.setAiConfig({ apiKey: "" });
+        }
+      }
+    });
   });
   this.actionMap.set("playback:arc:cwPickStream", () => {
     const current = ArcStreamRulesStore.snapshot();

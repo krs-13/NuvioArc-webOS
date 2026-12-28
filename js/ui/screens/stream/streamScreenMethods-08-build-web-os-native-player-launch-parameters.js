@@ -133,8 +133,28 @@ export function createStreamScreenMethods08() {
           ? `Atmos: On (${stats.shown})`
           : "Atmos: On"
         : "Atmos";
+      const hdrLabel = arcRules.requireHdr
+        ? stats
+          ? `HDR: On (${stats.shown})`
+          : "HDR: On"
+        : "HDR/DV";
+      const ptLabel = arcRules.requirePortuguese
+        ? stats
+          ? `PT-BR: On (${stats.shown})`
+          : "PT-BR: On"
+        : "PT-BR";
+      const cachedLabel = arcRules.requireCached
+        ? stats
+          ? `Cached: On (${stats.shown})`
+          : "Cached: On"
+        : "Cached";
       const lqLabel = arcRules.hideLowQualityGroups
-        ? stats && !arcRules.requireAtmos && stats.hiddenCount > 0
+        ? stats &&
+          !arcRules.requireAtmos &&
+          !arcRules.requireHdr &&
+          !arcRules.requirePortuguese &&
+          !arcRules.requireCached &&
+          stats.hiddenCount > 0
           ? `LQ: On (-${stats.hiddenCount})`
           : "LQ: On"
         : "LQ: Off";
@@ -143,12 +163,18 @@ export function createStreamScreenMethods08() {
         arcRules.listSort !== "SOURCE_ORDER" ||
         arcRules.speedLimitMbps > 0 ||
         Boolean(arcRules.requireAtmos) ||
+        Boolean(arcRules.requireHdr) ||
+        Boolean(arcRules.requirePortuguese) ||
+        Boolean(arcRules.requireCached) ||
         Boolean(arcRules.hideLowQualityGroups);
       const arcChips = [
         `<button class="stream-route-chip stream-route-arc-chip focusable${arcRules.style !== "CUSTOM" ? " is-active" : ""}" data-action="arcCycleStyle" aria-label="Viewing style">${escapeHtml(styleLabel)}</button>`,
         `<button class="stream-route-chip stream-route-arc-chip focusable${arcRules.listSort !== "SOURCE_ORDER" ? " is-active" : ""}" data-action="arcCycleSort" aria-label="Sort order">${escapeHtml(sortLabel)}</button>`,
         `<button class="stream-route-chip stream-route-arc-chip focusable${arcRules.speedLimitMbps > 0 ? " is-active" : ""}" data-action="arcCycleSpeed" aria-label="Internet speed limit">${escapeHtml(speedLabel)}</button>`,
         `<button class="stream-route-chip stream-route-arc-chip focusable${arcRules.requireAtmos ? " is-active" : ""}" data-action="arcToggleAtmos" aria-label="Filter Dolby Atmos audio">${escapeHtml(atmosLabel)}</button>`,
+        `<button class="stream-route-chip stream-route-arc-chip focusable${arcRules.requireHdr ? " is-active" : ""}" data-action="arcToggleHdr" aria-label="Filter HDR or Dolby Vision">${escapeHtml(hdrLabel)}</button>`,
+        `<button class="stream-route-chip stream-route-arc-chip focusable${arcRules.requirePortuguese ? " is-active" : ""}" data-action="arcTogglePortuguese" aria-label="Filter Portuguese audio">${escapeHtml(ptLabel)}</button>`,
+        `<button class="stream-route-chip stream-route-arc-chip focusable${arcRules.requireCached ? " is-active" : ""}" data-action="arcToggleCached" aria-label="Filter cached instant streams">${escapeHtml(cachedLabel)}</button>`,
         `<button class="stream-route-chip stream-route-arc-chip focusable${arcRules.hideLowQualityGroups ? " is-active" : ""}" data-action="arcToggleLq" aria-label="Filter low quality groups">${escapeHtml(lqLabel)}</button>`,
         ...(hasArcFilterActive
           ? [
@@ -221,9 +247,15 @@ export function createStreamScreenMethods08() {
         .filter(Boolean)
         .join(" ");
       const spinner = chipStatus === "loading" ? renderLoadingIndicator({ className: "stream-route-chip-spinner" }) : "";
+      const health = name !== "all" ? internals.AddonHealthStore?.get?.(name) : null;
+      const healthDot = health
+        ? `<span class="arc-health-dot is-${escapeHtml(health.status)}" title="${escapeHtml(`${health.status.toUpperCase()} • ${health.lastLatencyMs}ms`)}" aria-hidden="true"></span>`
+        : "";
+      const healthAria = health ? ` (${health.status}, ${health.lastLatencyMs}ms)` : "";
       return `
-          <button class="${classes}" data-action="setFilter" data-addon="${escapeHtml(name)}" aria-selected="${selected ? "true" : "false"}">
+          <button class="${classes}" data-action="setFilter" data-addon="${escapeHtml(name)}" aria-selected="${selected ? "true" : "false"}" aria-label="${escapeHtml((name === "all" ? t("common.all", {}, "All") : name) + healthAria)}">
             ${spinner}
+            ${healthDot}
             <span dir="${contentTextDirection(name === "all" ? t("common.all", {}, "All") : name)}">${escapeHtml(name === "all" ? t("common.all", {}, "All") : name)}</span>
           </button>
         `;
@@ -280,7 +312,7 @@ export function createStreamScreenMethods08() {
               const cls =
                 reason.kind === "MAY_BUFFER"
                   ? " is-warn"
-                  : reason.kind === "TRUSTED_GROUP" || reason.kind === "FITS_SPEED" || reason.kind === "ATMOS"
+                  : reason.kind === "TRUSTED_GROUP" || reason.kind === "FITS_SPEED" || reason.kind === "ATMOS" || reason.kind === "HDR" || reason.kind === "PT_BR" || reason.kind === "CACHED"
                     ? " is-good"
                     : " is-muted";
               return `<span class="stream-route-arc-reason${cls}">${escapeHtml(reason.label)}</span>`;

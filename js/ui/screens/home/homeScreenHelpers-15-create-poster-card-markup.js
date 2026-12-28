@@ -32,7 +32,8 @@ export function createPosterCardMarkup(
   preferLandscapePoster = false,
   deferImages = false,
   watchedTitleIds = null,
-  posterSettings
+  posterSettings,
+  watchedHomeVisibility = "SHOW"
 ) {
   // Smart-TV runtimes hand every poster to the lazy hydration pass rather than
   // letting the markup load it straight away. An eager src decodes the artwork
@@ -192,10 +193,12 @@ export function createPosterCardMarkup(
   const focusableClass = isLoading ? "" : " focusable";
   const loadingClass = isLoading ? " home-poster-card-loading" : "";
   const shouldShowLabels = showLabels && !isLoading && !suppressPosterText;
+  const isWatchedItem = !isLoading && isTitleItemWatched(normalized, watchedTitleIds);
+  const dimmedClass = isWatchedItem && watchedHomeVisibility === "DIM" ? " is-watched-dimmed" : "";
   const watchedBadge = !isLoading
     ? typeof renderTitleStatusBadge === "function"
       ? renderTitleStatusBadge(normalized, watchedTitleIds)
-      : isTitleItemWatched(normalized, watchedTitleIds)
+      : isWatchedItem
         ? renderTitleWatchedBadge()
         : ""
     : "";
@@ -205,7 +208,7 @@ export function createPosterCardMarkup(
   const titleWidth = titleWidths[safeIndex % titleWidths.length];
   const subtitleWidth = subtitleWidths[safeIndex % subtitleWidths.length];
   return `
-    <article class="home-content-card home-poster-card${focusableClass}${expandedClass}${landscapeClass}${landscapeArtworkClass}${loadingClass}" role="button" aria-label="${escapeAttribute(normalized.name || "Untitled")}"
+    <article class="home-content-card home-poster-card${focusableClass}${expandedClass}${landscapeClass}${landscapeArtworkClass}${loadingClass}${dimmedClass}" role="button" aria-label="${escapeAttribute(normalized.name || "Untitled")}"
              ${isLoading ? "" : 'tabindex="0"'}
              ${
                isLoading

@@ -182,6 +182,11 @@ export function renderContinueWatchingCard(item, index, options = {}) {
   const hideAiredBadge = Boolean(options?.showAiredBadge === false && hasAired && !normalized.isReleaseAlert && !normalized.isPremiere);
   const showBadge = (!isPosterCard || isNextUp) && !hideAiredBadge;
   const showProgress = !isPosterCard || !isNextUp;
+  const remainingCount = Number(normalized?.remainingEpisodes || 0);
+  const remainingBadge =
+    options?.showEpisodesLeftBadge !== false && isSeriesTypeForContinueWatching(normalized.type) && remainingCount > 0
+      ? `<span class="home-continue-remaining-badge" aria-label="${escapeAttribute(`${remainingCount} episodes left`)}">+${remainingCount} ep</span>`
+      : "";
   const badgeClass = normalized.isPremiere
     ? " is-premiere"
     : normalized.isNewSeasonRelease
@@ -222,6 +227,7 @@ export function renderContinueWatchingCard(item, index, options = {}) {
       <div class="home-continue-media">
         ${cardImage ? `<img class="home-continue-bg"${posterFallbackAttributes({ rawPosterUrl: originalCardImages[0] })} ${continueImageAttrs}${fallbackQueue ? ` data-fallback-srcs="${escapeAttribute(fallbackQueue)}"` : ""} alt="" aria-hidden="true" decoding="async" onerror="${buildImageFallbackErrorHandler()}" />` : ""}
         ${showBadge ? `<span class="home-continue-badge${badgeClass}">${escapeHtml(normalized.progressStatus || t("home.continueStatusContinue", {}, "Continue"))}</span>` : ""}
+        ${remainingBadge}
         ${isPosterCard ? "" : copyMarkup}
         ${showProgress ? `<div class="home-continue-progress${isPosterCard ? " home-continue-progress-poster" : ""}"><span style="width:${Math.round((normalized.progressFraction || 0) * 100)}%"></span></div>` : ""}
       </div>${isPosterCard ? copyMarkup : ""}
@@ -276,7 +282,8 @@ export function renderContinueWatchingSection(items = [], options = {}) {
     blurNextUp: options?.blurNextUp,
     cardStyle,
     rowKey,
-    posterSettings
+    posterSettings,
+    showEpisodesLeftBadge: options?.showEpisodesLeftBadge !== false
   };
   return `
     <section class="home-row home-row-continue home-row-continue-${cardStyle}"${rowKey ? ` data-row-key="${escapeAttribute(rowKey)}"` : ""}>

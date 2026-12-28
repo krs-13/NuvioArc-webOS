@@ -369,7 +369,7 @@ export function createStreamScreenMethods05() {
       // that affect the result and is cleared in render() when data changes.
       const cache = this._filteredStreamsCache;
       const arcRules = internals.ArcStreamRulesStore.snapshot();
-      const arcKey = `${arcRules.style}|${arcRules.listSort}|${arcRules.speedLimitMbps}|${arcRules.stayWithinSpeed}|${arcRules.hideLowQualityGroups}|${arcRules.hideUpscales}|${arcRules.boostTrustedGroups}|${arcRules.requireAtmos}`;
+      const arcKey = `${arcRules.style}|${arcRules.listSort}|${arcRules.speedLimitMbps}|${arcRules.stayWithinSpeed}|${arcRules.hideLowQualityGroups}|${arcRules.hideUpscales}|${arcRules.boostTrustedGroups}|${arcRules.requireAtmos}|${arcRules.requireHdr}|${arcRules.requirePortuguese}|${arcRules.requireCached}`;
       // The party host's shared link is listed first in every filter (Android).
       const shared = this.getPartySharedEntry();
       if (

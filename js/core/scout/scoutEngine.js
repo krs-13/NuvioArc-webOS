@@ -6,6 +6,7 @@ import { ProfileManager } from "../profile/profileManager.js";
 import { WatchProgressStore } from "../../data/local/watchProgressStore.js";
 import { WatchedItemsStore } from "../../data/local/watchedItemsStore.js";
 import { SavedLibraryStore } from "../../data/local/savedLibraryStore.js";
+import { ScoutTasteStore } from "../../data/local/scoutTasteStore.js";
 import { I18n } from "../../i18n/index.js";
 import {
   DEFAULT_SCOUT_FILTERS,
@@ -191,9 +192,18 @@ export function sliceAwardIds(
 export function rankScoutRecommendations(candidates = [], excludeIds = new Set(), limit = 20) {
   const scores = new Map();
   const itemsById = new Map();
+  let disliked = new Set();
+  try {
+    disliked = ScoutTasteStore.getDislikedIds?.() || new Set();
+  } catch (_) {
+    disliked = new Set();
+  }
   for (const candidate of candidates) {
     if (!candidate || !candidate.id) continue;
-    if (excludeIds.has(String(candidate.id)) || excludeIds.has(String(candidate.tmdbId))) continue;
+    const cid = String(candidate.id);
+    const tid = String(candidate.tmdbId || "");
+    if (excludeIds.has(cid) || (tid && excludeIds.has(tid))) continue;
+    if (disliked.has(cid) || (tid && disliked.has(tid))) continue;
     const prev = scores.get(candidate.id) || 0;
     const ratingBoost = Number(candidate.imdbRating || 0) * 0.15;
     scores.set(candidate.id, prev + 1 + ratingBoost);
@@ -389,7 +399,16 @@ export async function queryScoutTitles(filters = {}, { page = 1, signal = null }
   );
 
   allItems.sort((a, b) => Number(b.imdbRating || 0) - Number(a.imdbRating || 0));
-  return { items: allItems.slice(0, 30), title: pt ? "Explorar no Scout" : "Explore with Scout" };
+  let disliked = new Set();
+  try {
+    disliked = ScoutTasteStore.getDislikedIds?.() || new Set();
+  } catch (_) {
+    disliked = new Set();
+  }
+  const filteredItems = disliked.size
+    ? allItems.filter((item) => !disliked.has(String(item.id)) && !disliked.has(String(item.tmdbId)))
+    : allItems;
+  return { items: filteredItems.slice(0, 30), title: pt ? "Explorar no Scout" : "Explore with Scout" };
 }
 
 function readProfileSeeds() {
@@ -397,6 +416,12 @@ function readProfileSeeds() {
   let progressItems = [];
   let watchedItems = [];
   let savedItems = [];
+  let lovedItems = [];
+  try {
+    lovedItems = ScoutTasteStore.getLovedItems?.() || [];
+  } catch (_) {
+    lovedItems = [];
+  }
   try {
     progressItems = WatchProgressStore.listForProfile?.(profileId) || [];
   } catch (_) {
@@ -414,7 +439,12 @@ function readProfileSeeds() {
   }
   return {
     profileId,
-    seeds: extractScoutHistorySeeds({ progressItems, watchedItems, savedItems, limit: 8 })
+    seeds: extractScoutHistorySeeds({
+      progressItems: [...lovedItems, ...progressItems],
+      watchedItems,
+      savedItems,
+      limit: 8
+    })
   };
 }
 

@@ -440,6 +440,42 @@ export function createStreamScreenMethods10() {
         this.requestRender({ delayMs: 0 });
         return true;
       }
+      if (action === "arcToggleHdr") {
+        if (this.shouldIgnoreDuplicateArcToggle(action)) {
+          return true;
+        }
+        internals.ArcStreamRulesStore.toggleHdrFilter();
+        this._filteredStreamsCache = null;
+        this.renderedMarkup = null;
+        this.renderedStreamListStable = false;
+        this.streamFocusDomCache = null;
+        this.requestRender({ delayMs: 0 });
+        return true;
+      }
+      if (action === "arcTogglePortuguese") {
+        if (this.shouldIgnoreDuplicateArcToggle(action)) {
+          return true;
+        }
+        internals.ArcStreamRulesStore.togglePortugueseFilter();
+        this._filteredStreamsCache = null;
+        this.renderedMarkup = null;
+        this.renderedStreamListStable = false;
+        this.streamFocusDomCache = null;
+        this.requestRender({ delayMs: 0 });
+        return true;
+      }
+      if (action === "arcToggleCached") {
+        if (this.shouldIgnoreDuplicateArcToggle(action)) {
+          return true;
+        }
+        internals.ArcStreamRulesStore.toggleCachedFilter();
+        this._filteredStreamsCache = null;
+        this.renderedMarkup = null;
+        this.renderedStreamListStable = false;
+        this.streamFocusDomCache = null;
+        this.requestRender({ delayMs: 0 });
+        return true;
+      }
       if (action === "arcToggleLq") {
         if (this.shouldIgnoreDuplicateArcToggle(action)) {
           return true;
@@ -462,7 +498,10 @@ export function createStreamScreenMethods10() {
           speedLimitMbps: 0,
           hideLowQualityGroups: false,
           hideUpscales: false,
-          requireAtmos: false
+          requireAtmos: false,
+          requireHdr: false,
+          requirePortuguese: false,
+          requireCached: false
         });
         this._filteredStreamsCache = null;
         this.renderedMarkup = null;
@@ -738,6 +777,42 @@ export function createStreamScreenMethods10() {
         this.requestRender({ delayMs: 0 });
         return;
       }
+      if (action === "arcToggleHdr") {
+        if (this.shouldIgnoreDuplicateArcToggle(action)) {
+          return;
+        }
+        internals.ArcStreamRulesStore.toggleHdrFilter();
+        this._filteredStreamsCache = null;
+        this.renderedMarkup = null;
+        this.renderedStreamListStable = false;
+        this.streamFocusDomCache = null;
+        this.requestRender({ delayMs: 0 });
+        return;
+      }
+      if (action === "arcTogglePortuguese") {
+        if (this.shouldIgnoreDuplicateArcToggle(action)) {
+          return;
+        }
+        internals.ArcStreamRulesStore.togglePortugueseFilter();
+        this._filteredStreamsCache = null;
+        this.renderedMarkup = null;
+        this.renderedStreamListStable = false;
+        this.streamFocusDomCache = null;
+        this.requestRender({ delayMs: 0 });
+        return;
+      }
+      if (action === "arcToggleCached") {
+        if (this.shouldIgnoreDuplicateArcToggle(action)) {
+          return;
+        }
+        internals.ArcStreamRulesStore.toggleCachedFilter();
+        this._filteredStreamsCache = null;
+        this.renderedMarkup = null;
+        this.renderedStreamListStable = false;
+        this.streamFocusDomCache = null;
+        this.requestRender({ delayMs: 0 });
+        return;
+      }
       if (action === "arcToggleLq") {
         if (this.shouldIgnoreDuplicateArcToggle(action)) {
           return;
@@ -760,7 +835,10 @@ export function createStreamScreenMethods10() {
           speedLimitMbps: 0,
           hideLowQualityGroups: false,
           hideUpscales: false,
-          requireAtmos: false
+          requireAtmos: false,
+          requireHdr: false,
+          requirePortuguese: false,
+          requireCached: false
         });
         this._filteredStreamsCache = null;
         this.renderedMarkup = null;

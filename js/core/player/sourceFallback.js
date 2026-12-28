@@ -4,6 +4,7 @@ import { selectAutoPlayStream } from "../streams/streamAutoPlaySelector.js";
 export const SOURCE_FALLBACK_MAX_SOURCES_DEFAULT = 3;
 export const SOURCE_FALLBACK_MAX_SOURCES_MIN = 1;
 export const SOURCE_FALLBACK_MAX_SOURCES_MAX = 10;
+export const ARC_MANUAL_FALLBACK_MAX_SOURCES = 3;
 export const SOURCE_STARTUP_TIMEOUT_SECONDS_DEFAULT = 15;
 export const SOURCE_STARTUP_TIMEOUT_SECONDS_MIN = 5;
 export const SOURCE_STARTUP_TIMEOUT_SECONDS_MAX = 45;
@@ -80,4 +81,24 @@ export function nextSourceFallbackCandidate({
       selectedPlugins: settings.streamAutoPlaySelectedPlugins
     }) || null
   );
+}
+
+export function nextManualFallbackCandidate({
+  streams = [],
+  triedKeys = new Set(),
+  failedAddonName = "",
+  failedInfoHash = ""
+} = {}) {
+  const failedHash = String(failedInfoHash || "").toLowerCase();
+  const list = Array.isArray(streams) ? streams : [];
+  for (const stream of list) {
+    if (!stream || stream.partyShared) continue;
+    const key = sourceFallbackKey(stream);
+    if (triedKeys.has(key)) continue;
+    if (failedHash && stream.addonName === failedAddonName && streamInfoHash(stream) === failedHash) {
+      continue;
+    }
+    return stream;
+  }
+  return null;
 }

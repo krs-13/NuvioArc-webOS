@@ -3,6 +3,7 @@ import { syncHtmlSubtitleClearance } from "./subtitleOverlayClearance.js";
 import { buildPlayerSlowTickStateKey, shouldRunPlayerSlowTick } from "./playerUiTickCadence.js";
 import { MediaServerScrobbleService } from "../../../data/mediaserver/mediaServerScrobbleService.js";
 import * as internals from "./playerScreenContext.js";
+import { buildPlayerStatsSnapshot, renderPlayerStatsMarkup } from "./playerStatsOverlay.js";
 import { createSeekThumbnailSession, formatThumbnailTime } from "../../../core/player/seekThumbnailProvider.js";
 
 // Playback progress arrives from several sources at once (native timeupdate at
@@ -214,6 +215,26 @@ export function createPlayerScreenMethods32() {
       if (this.seekOverlayVisible && this.seekPreviewSeconds == null) {
         this.renderSeekOverlay();
       }
+      if (this.statsOverlayVisible) {
+        this.renderStatsOverlay();
+      }
+    },
+    renderStatsOverlay(force = false) {
+      const overlay = this.uiRefs?.statsOverlay;
+      if (!overlay) return;
+      if (!this.statsOverlayVisible) {
+        overlay.classList.add("hidden");
+        overlay.hidden = true;
+        return;
+      }
+      const now = Date.now();
+      if (!force && now - Number(this._lastStatsRefreshAt || 0) < 1000) {
+        return;
+      }
+      this._lastStatsRefreshAt = now;
+      overlay.classList.remove("hidden");
+      overlay.hidden = false;
+      overlay.innerHTML = renderPlayerStatsMarkup(buildPlayerStatsSnapshot(this));
     },
     renderProgressPosition() {
       // Android shows a pending preview seek wherever the timeline is drawn

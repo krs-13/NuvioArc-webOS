@@ -22,6 +22,16 @@ export const ARC_LIST_SORTS = Object.freeze([
 
 export const ARC_SPEED_LIMIT_PRESETS = Object.freeze([0, 25, 50, 100, 200, 500, 1000]);
 
+export const ARC_WATCHED_VISIBILITY_OPTIONS = Object.freeze(["SHOW", "DIM", "HIDE"]);
+
+export const ARC_WATCHED_VISIBILITY_LABELS = Object.freeze({
+  SHOW: "Show",
+  DIM: "Dim",
+  HIDE: "Hide"
+});
+
+export const ARC_ADDON_TIMEOUT_PRESETS = Object.freeze([0, 10, 15, 20, 30, 45, 60]);
+
 export const ARC_STYLE_LABELS = Object.freeze({
   CUSTOM: "Custom",
   RECOMMENDED: "Recommended",
@@ -49,6 +59,14 @@ export const DEFAULT_ARC_STREAM_RULES = Object.freeze({
   hideUpscales: false,
   boostTrustedGroups: true,
   requireAtmos: false,
+  requireHdr: false,
+  requirePortuguese: false,
+  requireCached: false,
+  watchedHomeVisibility: "SHOW",
+  showEpisodesLeftBadge: true,
+  showScoutHomeRow: true,
+  autoFallbackManualStreams: true,
+  addonTimeoutSec: 0,
   continueWatchingAlwaysPickStream: true
 });
 
@@ -65,6 +83,14 @@ function normalizeSpeedLimit(value) {
     return 0;
   }
   return Math.round(num);
+}
+
+function normalizeAddonTimeoutSec(value) {
+  const num = Number(value);
+  if (!Number.isFinite(num) || num <= 0) {
+    return 0;
+  }
+  return Math.min(120, Math.round(num));
 }
 
 export function normalizeArcStreamRules(value = {}) {
@@ -84,6 +110,18 @@ export function normalizeArcStreamRules(value = {}) {
       typeof source.hideUpscales === "boolean" ? source.hideUpscales : styledDefaultHide,
     boostTrustedGroups: source.boostTrustedGroups !== false,
     requireAtmos: Boolean(source.requireAtmos),
+    requireHdr: Boolean(source.requireHdr),
+    requirePortuguese: Boolean(source.requirePortuguese),
+    requireCached: Boolean(source.requireCached),
+    watchedHomeVisibility: normalizeChoice(
+      source.watchedHomeVisibility,
+      ARC_WATCHED_VISIBILITY_OPTIONS,
+      "SHOW"
+    ),
+    showEpisodesLeftBadge: source.showEpisodesLeftBadge !== false,
+    showScoutHomeRow: source.showScoutHomeRow !== false,
+    autoFallbackManualStreams: source.autoFallbackManualStreams !== false,
+    addonTimeoutSec: normalizeAddonTimeoutSec(source.addonTimeoutSec),
     continueWatchingAlwaysPickStream: source.continueWatchingAlwaysPickStream !== false
   };
 }
@@ -165,5 +203,40 @@ export const ArcStreamRulesStore = {
     const nextVal = !current.requireAtmos;
     store.set({ ...current, requireAtmos: nextVal });
     return normalizeArcStreamRules({ ...current, requireAtmos: nextVal });
+  },
+
+  toggleHdrFilter() {
+    const current = this.snapshot();
+    const nextVal = !current.requireHdr;
+    store.set({ ...current, requireHdr: nextVal });
+    return normalizeArcStreamRules({ ...current, requireHdr: nextVal });
+  },
+
+  togglePortugueseFilter() {
+    const current = this.snapshot();
+    const nextVal = !current.requirePortuguese;
+    store.set({ ...current, requirePortuguese: nextVal });
+    return normalizeArcStreamRules({ ...current, requirePortuguese: nextVal });
+  },
+
+  toggleCachedFilter() {
+    const current = this.snapshot();
+    const nextVal = !current.requireCached;
+    store.set({ ...current, requireCached: nextVal });
+    return normalizeArcStreamRules({ ...current, requireCached: nextVal });
+  },
+
+  cycleWatchedHomeVisibility() {
+    const current = this.snapshot();
+    const nextVal = cycleValue(ARC_WATCHED_VISIBILITY_OPTIONS, current.watchedHomeVisibility);
+    store.set({ ...current, watchedHomeVisibility: nextVal });
+    return normalizeArcStreamRules({ ...current, watchedHomeVisibility: nextVal });
+  },
+
+  cycleAddonTimeout() {
+    const current = this.snapshot();
+    const nextVal = cycleValue(ARC_ADDON_TIMEOUT_PRESETS, current.addonTimeoutSec);
+    store.set({ ...current, addonTimeoutSec: nextVal });
+    return normalizeArcStreamRules({ ...current, addonTimeoutSec: nextVal });
   }
 };
