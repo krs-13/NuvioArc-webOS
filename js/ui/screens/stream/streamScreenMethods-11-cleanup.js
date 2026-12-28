@@ -13,6 +13,8 @@ export function createStreamScreenMethods11() {
       this.cancelAutoPlayHardTimeout();
       this.p2pConsentDialog?.destroy?.();
       this.p2pConsentDialog = null;
+      this.arcPickerDialog?.destroy?.();
+      this.arcPickerDialog = null;
       this.pendingP2pPlay = null;
       this.cancelSimklRewatchPrompt?.();
       this.simklRewatchPromptDialog = null;

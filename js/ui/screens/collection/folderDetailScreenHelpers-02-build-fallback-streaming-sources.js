@@ -7,6 +7,7 @@ import { TmdbSettingsStore } from "../../../data/local/tmdbSettingsStore.js";
 import { catalogSkipStep, catalogSupportsExtra } from "../../../core/addons/homeCatalogs.js";
 
 import { TMDB_API_KEY } from "../../../config.js";
+import { fetchTmdbJson } from "../../../core/tmdb/tmdbService.js";
 
 import {
   normalizePresetKey,
@@ -15,30 +16,103 @@ import {
   normalizeItem
 } from "./folderDetailScreenHelpers-01-tmdb-api-url.js";
 
+const GENRE_FALLBACK_PRESETS = new Map([
+  ["action", { title: "Action", movieGenre: "28", tvGenre: "10759" }],
+  ["ação", { title: "Ação", movieGenre: "28", tvGenre: "10759" }],
+  ["acao", { title: "Ação", movieGenre: "28", tvGenre: "10759" }],
+  ["animation", { title: "Animation", movieGenre: "16", tvGenre: "16" }],
+  ["animação", { title: "Animação", movieGenre: "16", tvGenre: "16" }],
+  ["animacao", { title: "Animação", movieGenre: "16", tvGenre: "16" }],
+  ["anime", { title: "Anime", movieGenre: "16", tvGenre: "16", withOriginalLanguage: "ja" }],
+  ["comedy", { title: "Comedy", movieGenre: "35", tvGenre: "35" }],
+  ["comédia", { title: "Comédia", movieGenre: "35", tvGenre: "35" }],
+  ["comedia", { title: "Comédia", movieGenre: "35", tvGenre: "35" }],
+  ["crime", { title: "Crime", movieGenre: "80", tvGenre: "80" }],
+  ["documentary", { title: "Documentary", movieGenre: "99", tvGenre: "99" }],
+  ["documentário", { title: "Documentário", movieGenre: "99", tvGenre: "99" }],
+  ["documentario", { title: "Documentário", movieGenre: "99", tvGenre: "99" }],
+  ["drama", { title: "Drama", movieGenre: "18", tvGenre: "18" }],
+  ["horror", { title: "Horror", movieGenre: "27", tvGenre: "9648" }],
+  ["terror", { title: "Terror", movieGenre: "27", tvGenre: "9648" }],
+  ["thriller", { title: "Thriller", movieGenre: "53", tvGenre: "9648" }],
+  ["suspense", { title: "Suspense", movieGenre: "53", tvGenre: "9648" }],
+  ["sci-fi", { title: "Sci-Fi", movieGenre: "878", tvGenre: "10765" }],
+  ["science fiction", { title: "Science Fiction", movieGenre: "878", tvGenre: "10765" }],
+  ["ficção científica", { title: "Ficção Científica", movieGenre: "878", tvGenre: "10765" }],
+  ["fantasy", { title: "Fantasy", movieGenre: "14", tvGenre: "10765" }],
+  ["fantasia", { title: "Fantasia", movieGenre: "14", tvGenre: "10765" }],
+  ["romance", { title: "Romance", movieGenre: "10749", tvGenre: "18" }],
+  ["family", { title: "Family", movieGenre: "10751", tvGenre: "10751" }],
+  ["família", { title: "Família", movieGenre: "10751", tvGenre: "10751" }],
+  ["familia", { title: "Família", movieGenre: "10751", tvGenre: "10751" }],
+  ["adventure", { title: "Adventure", movieGenre: "12", tvGenre: "10759" }],
+  ["aventura", { title: "Aventura", movieGenre: "12", tvGenre: "10759" }],
+  ["mystery", { title: "Mystery", movieGenre: "9648", tvGenre: "9648" }],
+  ["mistério", { title: "Mistério", movieGenre: "9648", tvGenre: "9648" }],
+  ["misterio", { title: "Mistério", movieGenre: "9648", tvGenre: "9648" }],
+  ["history", { title: "History", movieGenre: "36", tvGenre: "18" }],
+  ["história", { title: "História", movieGenre: "36", tvGenre: "18" }],
+  ["historia", { title: "História", movieGenre: "36", tvGenre: "18" }],
+  ["war", { title: "War", movieGenre: "10752", tvGenre: "10768" }],
+  ["guerra", { title: "Guerra", movieGenre: "10752", tvGenre: "10768" }],
+  ["western", { title: "Western", movieGenre: "37", tvGenre: "37" }],
+  ["faroeste", { title: "Faroeste", movieGenre: "37", tvGenre: "37" }],
+  ["music", { title: "Music", movieGenre: "10402", tvGenre: "10402" }],
+  ["música", { title: "Música", movieGenre: "10402", tvGenre: "10402" }],
+  ["musica", { title: "Música", movieGenre: "10402", tvGenre: "10402" }]
+]);
+
 export function buildFallbackStreamingSources(folder = {}) {
   const key = normalizePresetKey(folder.title || folder.name || "");
   const preset = STREAMING_NETWORK_PRESETS.get(key);
-  if (!preset?.tmdbId) {
+  if (preset?.tmdbId) {
+    return [
+      {
+        provider: "tmdb",
+        tmdbSourceType: "NETWORK",
+        title: `${preset.title} Popular`,
+        tmdbId: preset.tmdbId,
+        mediaType: "TV",
+        sortBy: "popularity.desc",
+        filters: {}
+      },
+      {
+        provider: "tmdb",
+        tmdbSourceType: "NETWORK",
+        title: `${preset.title} Recent`,
+        tmdbId: preset.tmdbId,
+        mediaType: "TV",
+        sortBy: "first_air_date.desc",
+        filters: {}
+      }
+    ];
+  }
+  const genrePreset = GENRE_FALLBACK_PRESETS.get(key);
+  if (!genrePreset) {
     return [];
+  }
+  const movieFilters = { withGenres: genrePreset.movieGenre };
+  const tvFilters = { withGenres: genrePreset.tvGenre };
+  if (genrePreset.withOriginalLanguage) {
+    movieFilters.withOriginalLanguage = genrePreset.withOriginalLanguage;
+    tvFilters.withOriginalLanguage = genrePreset.withOriginalLanguage;
   }
   return [
     {
       provider: "tmdb",
-      tmdbSourceType: "NETWORK",
-      title: `${preset.title} Popular`,
-      tmdbId: preset.tmdbId,
-      mediaType: "TV",
+      tmdbSourceType: "DISCOVER",
+      title: `${genrePreset.title} Movies`,
+      mediaType: "MOVIE",
       sortBy: "popularity.desc",
-      filters: {}
+      filters: movieFilters
     },
     {
       provider: "tmdb",
-      tmdbSourceType: "NETWORK",
-      title: `${preset.title} Recent`,
-      tmdbId: preset.tmdbId,
+      tmdbSourceType: "DISCOVER",
+      title: `${genrePreset.title} Series`,
       mediaType: "TV",
-      sortBy: "first_air_date.desc",
-      filters: {}
+      sortBy: "popularity.desc",
+      filters: tvFilters
     }
   ];
 }
@@ -146,6 +220,12 @@ export function buildFolderSourceKey(source = {}, index = 0) {
 }
 
 export async function fetchJson(url, options = {}) {
+  if (String(url || "").startsWith("https://api.themoviedb.org/")) {
+    const payload = await fetchTmdbJson(url, { signal: options?.signal || null }).catch(() => null);
+    if (payload) {
+      return { response: { ok: true }, payload };
+    }
+  }
   const response = await fetch(url, options);
   const payload = await response.json().catch(() => null);
   if (!response.ok) {

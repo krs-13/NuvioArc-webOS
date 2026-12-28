@@ -90,6 +90,40 @@ export function createFolderDetailScreenMethods02() {
         return;
       }
       this.rebuildAllTab();
+      if (!append && !this._usedFallbackSources) {
+        const sourceTabs = (this.tabs || []).filter((entry) => !entry.isAllTab);
+        const allDone = sourceTabs.length > 0 && sourceTabs.every((entry) => !entry.loading);
+        const allEmpty = sourceTabs.every((entry) => !Array.isArray(entry.items) || entry.items.length === 0);
+        if (allDone && allEmpty) {
+          const fallbackSources = internals.buildFallbackStreamingSources(this.folder || {});
+          if (fallbackSources.length) {
+            this._usedFallbackSources = true;
+            const fallbackTabs = fallbackSources.map((source, idx) => ({
+              key: internals.buildFolderSourceKey(source, idx + 100),
+              label: internals.buildTmdbTabLabel(source),
+              source,
+              items: [],
+              hasMore: false,
+              page: 1,
+              nextSkip: 0,
+              skipStep: 100,
+              loading: false,
+              error: ""
+            }));
+            this.sourceTabs = fallbackTabs;
+            this.tabs = this.tabs.some((entry) => entry.isAllTab)
+              ? [this.tabs.find((entry) => entry.isAllTab), ...fallbackTabs]
+              : fallbackTabs;
+            this.rebuildAllTab();
+            this.render();
+            const offset = this.tabs.some((entry) => entry.isAllTab) ? 1 : 0;
+            fallbackTabs.forEach((_, idx) => {
+              void this.loadTab(idx + offset, { background: true, loadToken: token });
+            });
+            return;
+          }
+        }
+      }
       const refreshWatchedPromise = background ? null : this.refreshWatchedTitleIds();
       if (background || append) {
         this.scheduleRender();

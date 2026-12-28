@@ -408,21 +408,15 @@ export function createStreamScreenMethods10() {
         return true;
       }
       if (action === "arcCycleStyle") {
-        internals.ArcStreamRulesStore.cycleStyle();
-        this._filteredStreamsCache = null;
-        this.requestRender({ delayMs: 0 });
+        this.openArcPickerDialog("style");
         return true;
       }
       if (action === "arcCycleSort") {
-        internals.ArcStreamRulesStore.cycleSort();
-        this._filteredStreamsCache = null;
-        this.requestRender({ delayMs: 0 });
+        this.openArcPickerDialog("sort");
         return true;
       }
       if (action === "arcCycleSpeed") {
-        internals.ArcStreamRulesStore.cycleSpeedLimit();
-        this._filteredStreamsCache = null;
-        this.requestRender({ delayMs: 0 });
+        this.openArcPickerDialog("speed");
         return true;
       }
       if (action === "arcToggleLq") {
@@ -446,6 +440,89 @@ export function createStreamScreenMethods10() {
         return true;
       }
       return false;
+    },
+    openArcPickerDialog(kind) {
+      if (this.arcPickerDialog) {
+        this.arcPickerDialog.destroy?.();
+        this.arcPickerDialog = null;
+      }
+      const current = internals.ArcStreamRulesStore.snapshot();
+      let title = "Viewing Style";
+      let options = [];
+      let selectedValue = null;
+      let applyValue = () => {};
+
+      if (kind === "style") {
+        title = "Viewing Style";
+        selectedValue = current.style;
+        options = internals.ARC_VIEWING_STYLES.map((value) => ({
+          value,
+          label: internals.ARC_STYLE_LABELS[value] || value
+        }));
+        applyValue = (style) => {
+          const hideByDefault = style !== "CUSTOM";
+          internals.ArcStreamRulesStore.set({
+            style,
+            listSort: style === "CUSTOM" ? current.listSort : "BEST_MATCH",
+            hideLowQualityGroups: hideByDefault,
+            hideUpscales: hideByDefault
+          });
+        };
+      } else if (kind === "sort") {
+        title = "Stream Sort";
+        selectedValue = current.listSort;
+        options = internals.ARC_LIST_SORTS.map((value) => ({
+          value,
+          label: internals.ARC_SORT_LABELS[value] || value
+        }));
+        applyValue = (listSort) => {
+          internals.ArcStreamRulesStore.set({ listSort });
+        };
+      } else if (kind === "speed") {
+        title = "Internet Speed Limit";
+        selectedValue = current.speedLimitMbps;
+        options = internals.ARC_SPEED_LIMIT_PRESETS.map((value) => ({
+          value,
+          label: value > 0 ? `≤ ${value} Mbps` : "Off"
+        }));
+        applyValue = (speedLimitMbps) => {
+          internals.ArcStreamRulesStore.set({ speedLimitMbps });
+        };
+      } else {
+        return;
+      }
+
+      const initialFocusIndex = Math.max(
+        0,
+        options.findIndex((entry) => entry.value === selectedValue)
+      );
+      const closeDialog = () => {
+        const dialog = this.arcPickerDialog;
+        this.arcPickerDialog = null;
+        dialog?.destroy?.();
+        this._filteredStreamsCache = null;
+        this.requestRender({ delayMs: 0 });
+      };
+
+      const dialog = new internals.NuvioDialog({
+        title,
+        widthVw: 37.5,
+        initialFocusIndex,
+        suppressEnterUntilKeyUp: true,
+        buttons: options.map((entry) => ({
+          label: `${entry.value === selectedValue ? "✓ " : ""}${entry.label}`,
+          key: String(entry.value),
+          onAction: () => {
+            applyValue(entry.value);
+            closeDialog();
+          }
+        })),
+        onDismiss: () => {
+          closeDialog();
+        }
+      });
+      this.arcPickerDialog = dialog;
+      dialog.mount(document.body);
     },
     onKeyDown(event) {
       if (isBackEvent(event)) {
@@ -590,21 +667,15 @@ export function createStreamScreenMethods10() {
         return;
       }
       if (action === "arcCycleStyle") {
-        internals.ArcStreamRulesStore.cycleStyle();
-        this._filteredStreamsCache = null;
-        this.requestRender({ delayMs: 0 });
+        this.openArcPickerDialog("style");
         return;
       }
       if (action === "arcCycleSort") {
-        internals.ArcStreamRulesStore.cycleSort();
-        this._filteredStreamsCache = null;
-        this.requestRender({ delayMs: 0 });
+        this.openArcPickerDialog("sort");
         return;
       }
       if (action === "arcCycleSpeed") {
-        internals.ArcStreamRulesStore.cycleSpeedLimit();
-        this._filteredStreamsCache = null;
-        this.requestRender({ delayMs: 0 });
+        this.openArcPickerDialog("speed");
         return;
       }
       if (action === "arcToggleLq") {

@@ -126,11 +126,11 @@ export function createStreamScreenMethods08() {
       const arcRules = internals.ArcStreamRulesStore.snapshot();
       const styleLabel = internals.ARC_STYLE_LABELS[arcRules.style] || arcRules.style;
       const sortLabel = internals.ARC_SORT_LABELS[arcRules.listSort] || arcRules.listSort;
-      const speedLabel = arcRules.speedLimitMbps > 0 ? `≤ ${arcRules.speedLimitMbps} Mbps` : "Speed: Off";
-      const lqLabel = arcRules.hideLowQualityGroups ? "Hide LQ: On" : "Hide LQ: Off";
+      const speedLabel = arcRules.speedLimitMbps > 0 ? `≤${arcRules.speedLimitMbps}M` : "Speed: Off";
+      const lqLabel = arcRules.hideLowQualityGroups ? "LQ: On" : "LQ: Off";
       const arcChips = [
-        `<button class="stream-route-chip stream-route-arc-chip focusable${arcRules.style !== "CUSTOM" ? " selected" : ""}" data-action="arcCycleStyle" aria-label="Viewing style">${escapeHtml(`Style: ${styleLabel}`)}</button>`,
-        `<button class="stream-route-chip stream-route-arc-chip focusable${arcRules.listSort !== "SOURCE_ORDER" ? " selected" : ""}" data-action="arcCycleSort" aria-label="Sort order">${escapeHtml(`Sort: ${sortLabel}`)}</button>`,
+        `<button class="stream-route-chip stream-route-arc-chip focusable${arcRules.style !== "CUSTOM" ? " selected" : ""}" data-action="arcCycleStyle" aria-label="Viewing style">${escapeHtml(styleLabel)}</button>`,
+        `<button class="stream-route-chip stream-route-arc-chip focusable${arcRules.listSort !== "SOURCE_ORDER" ? " selected" : ""}" data-action="arcCycleSort" aria-label="Sort order">${escapeHtml(sortLabel)}</button>`,
         `<button class="stream-route-chip stream-route-arc-chip focusable${arcRules.speedLimitMbps > 0 ? " selected" : ""}" data-action="arcCycleSpeed" aria-label="Internet speed limit">${escapeHtml(speedLabel)}</button>`,
         `<button class="stream-route-chip stream-route-arc-chip focusable${arcRules.hideLowQualityGroups ? " selected" : ""}" data-action="arcToggleLq" aria-label="Filter low quality groups">${escapeHtml(lqLabel)}</button>`
       ];

@@ -251,7 +251,12 @@
 
 /* Arc Stream Rules chips & reason badges */
 .stream-route-arc-chip {
+  font-size: 16px;
+  padding: 6px 14px;
+  min-height: 36px;
+  line-height: 1.2;
   border-color: rgba(147, 197, 253, 0.45);
+  white-space: nowrap;
 }
 
 .stream-route-arc-reasons {

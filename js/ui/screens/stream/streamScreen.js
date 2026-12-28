@@ -38,8 +38,11 @@ import { DebridSettingsStore } from "../../../data/local/debridSettingsStore.js"
 import { StreamBadgeSettingsStore } from "../../../data/local/streamBadgeSettingsStore.js";
 import {
   ArcStreamRulesStore,
+  ARC_LIST_SORTS,
   ARC_SORT_LABELS,
-  ARC_STYLE_LABELS
+  ARC_SPEED_LIMIT_PRESETS,
+  ARC_STYLE_LABELS,
+  ARC_VIEWING_STYLES
 } from "../../../data/local/arcStreamRulesStore.js";
 import { applyArcStreamRules } from "../../../core/streams/arcStreamRules.js";
 import {
@@ -127,8 +130,11 @@ export {
   DebridSettingsStore,
   StreamBadgeSettingsStore,
   ArcStreamRulesStore,
+  ARC_LIST_SORTS,
   ARC_SORT_LABELS,
+  ARC_SPEED_LIMIT_PRESETS,
   ARC_STYLE_LABELS,
+  ARC_VIEWING_STYLES,
   applyArcStreamRules,
   ensureWebOsImageProxyReady,
   onWebOsImageProxyReady,

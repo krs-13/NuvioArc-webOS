@@ -159,6 +159,7 @@ export function createFolderDetailScreenMethods01() {
       this.navModel = { rows: [] };
       this.tabs = [];
       this.sourceTabs = [];
+      this._usedFallbackSources = false;
       this._trackPaginationInFlight = new Set();
       this.folderLoadToken = (this.folderLoadToken || 0) + 1;
       const folderLoadToken = this.folderLoadToken;
